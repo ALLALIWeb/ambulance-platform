@@ -1,0 +1,38 @@
+"use client";
+import Link from "next/link";
+import { useActionState } from "react";
+import type { Locale } from "@/lib/constants";
+import type { Dict } from "@/lib/i18n";
+import { login, register } from "@/app/[locale]/(auth)/actions";
+
+export function LoginForm({ d, locale, next }: { d: Dict; locale: Locale; next?: string }) {
+  const [state, action, pending] = useActionState(login, undefined);
+  return (
+    <form action={action} className="space-y-4">
+      <input type="hidden" name="locale" value={locale} />
+      <input type="hidden" name="next" value={next ?? ""} />
+      <div><label className="label">{d.auth.email}</label><input name="email" type="email" required className="input" autoComplete="email" dir="ltr" /></div>
+      <div><label className="label">{d.auth.password}</label><input name="password" type="password" required className="input" autoComplete="current-password" dir="ltr" /></div>
+      {state?.error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{d.auth.invalid}</p>}
+      <button className="btn-primary w-full" disabled={pending}>{d.auth.submitLogin}</button>
+      <p className="text-center text-sm text-slate-600">{d.auth.noAccount} <Link className="font-semibold text-brand-700" href={`/${locale}/inscription`}>{d.nav.register}</Link></p>
+    </form>
+  );
+}
+
+export function RegisterForm({ d, locale }: { d: Dict; locale: Locale }) {
+  const [state, action, pending] = useActionState(register, undefined);
+  if (state?.ok) return <p className="rounded-lg bg-emerald-50 p-4 text-emerald-800">{d.auth.checkEmail}</p>;
+  return (
+    <form action={action} className="space-y-4">
+      <input type="hidden" name="locale" value={locale} />
+      <div><label className="label">{d.auth.fullName}</label><input name="full_name" required className="input" autoComplete="name" /></div>
+      <div><label className="label">{d.auth.phone}</label><input name="phone" required className="input" autoComplete="tel" dir="ltr" /></div>
+      <div><label className="label">{d.auth.email}</label><input name="email" type="email" required className="input" autoComplete="email" dir="ltr" /></div>
+      <div><label className="label">{d.auth.password}</label><input name="password" type="password" required minLength={8} className="input" autoComplete="new-password" dir="ltr" /></div>
+      {state?.error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{state.error}</p>}
+      <button className="btn-primary w-full" disabled={pending}>{d.auth.submitRegister}</button>
+      <p className="text-center text-sm text-slate-600">{d.auth.haveAccount} <Link className="font-semibold text-brand-700" href={`/${locale}/connexion`}>{d.nav.login}</Link></p>
+    </form>
+  );
+}

@@ -1,0 +1,16 @@
+import { isLocale } from "@/lib/constants";
+import { getDict } from "@/lib/i18n";
+import { LoginForm } from "@/components/public/AuthForms";
+
+export default async function Page({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ next?: string }> }) {
+  const { locale: l } = await params;
+  const { next } = await searchParams;
+  const locale = isLocale(l) ? l : "fr";
+  const d = getDict(locale);
+  return (
+    <>
+      <h1 className="mb-6 text-2xl font-bold">{d.auth.loginTitle}</h1>
+      <LoginForm d={d} locale={locale} next={next} />
+    </>
+  );
+}

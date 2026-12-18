@@ -1,0 +1,24 @@
+{
+  "name": "ambulance-pro-mobile",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Application Android / iOS pour les sociétés et les chauffeurs (Capacitor)",
+  "scripts": {
+    "sync": "cap sync",
+    "android": "cap open android",
+    "ios": "cap open ios",
+    "assets": "capacitor-assets generate --iconBackgroundColor '#dc2626' --splashBackgroundColor '#dc2626'"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
+    "@capacitor/push-notifications": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.0",
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,0 +1,80 @@
+import Link from "next/link";
+import { dashCtx } from "@/lib/dash";
+import { VEHICLE_CATEGORIES, VEHICLE_STATUSES } from "@/lib/constants";
+import type { Vehicle } from "@/lib/types";
+import { saveVehicle, setVehicleStatus } from "../actions";
+import { Field, Select, TextArea, PageHeader, Empty } from "@/components/ui/form";
+import FormCard from "@/components/dash/FormCard";
+import DeleteForm from "@/components/dash/DeleteForm";
+import { PlusIcon } from "@/components/icons";
+
+type SP = Promise<{ edit?: string; new?: string }>;
+
+export default async function Vehicles({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: SP }) {
+  const { locale, d, supabase, company } = await dashCtx(params);
+  const sp = await searchParams;
+  const base = `/${locale}/dashboard/vehicules`;
+  const { data } = await supabase.from("vehicles").select("*, documents(expires_on)").eq("company_id", company.id).order("created_at");
+  const vehicles = (data ?? []) as (Vehicle & { documents: { expires_on: string | null }[] })[];
+  const editing = sp.edit ? vehicles.find((v) => v.id === sp.edit) : undefined;
+  const v = d.vehicle;
+  const today = new Date().toISOString().slice(0, 10);
+  const statusCls: Record<string, string> = { available: "bg-emerald-100 text-emerald-700", busy: "bg-blue-100 text-blue-700", maintenance: "bg-slate-200 text-slate-700" };
+
+  return (
+    <>
+      <PageHeader title={d.dash.vehicles}>
+        <Link href={`${base}?new=1`} className="btn-primary"><PlusIcon className="h-4 w-4" />{d.dash.add}</Link>
+      </PageHeader>
+
+      {(sp.new || editing) && (
+        <FormCard action={saveVehicle} locale={locale} id={editing?.id} cancelHref={base} d={d} title={editing ? d.dash.edit : d.dash.add}>
+          <Field label={v.plate} name="plate" required defaultValue={editing?.plate} dir="ltr" />
+          <Field label={v.brand} name="brand" defaultValue={editing?.brand} />
+          <Field label={v.model} name="model" defaultValue={editing?.model} />
+          <Field label={v.year} name="year" type="number" defaultValue={editing?.year} />
+          <Select label={v.category} name="category" defaultValue={editing?.category ?? "transport"} options={VEHICLE_CATEGORIES.map((c) => ({ value: c, label: v[`cat_${c}`] }))} />
+          <Select label={v.status} name="status" defaultValue={editing?.status ?? "available"} options={VEHICLE_STATUSES.map((s) => ({ value: s, label: v[`st_${s}`] }))} />
+          <TextArea label={v.notes} name="notes" defaultValue={editing?.notes} className="sm:col-span-2 lg:col-span-3" />
+        </FormCard>
+      )}
+
+      <div className="card overflow-x-auto">
+        {vehicles.length === 0 ? <Empty text={d.dash.empty} /> : (
+          <table className="table">
+            <thead><tr><th>{v.plate}</th><th>{v.brand}</th><th>{v.category}</th><th>{v.status}</th><th>{v.docs}</th><th></th></tr></thead>
+            <tbody>
+              {vehicles.map((x) => {
+                const expired = x.documents.filter((doc) => doc.expires_on && doc.expires_on < today).length;
+                return (
+                  <tr key={x.id}>
+                    <td className="font-semibold" dir="ltr">{x.plate}</td>
+                    <td>{[x.brand, x.model, x.year].filter(Boolean).join(" ") || "—"}</td>
+                    <td>{v[`cat_${x.category}` as keyof typeof v]}</td>
+                    <td>
+                      <form action={setVehicleStatus} className="flex items-center gap-1">
+                        <input type="hidden" name="locale" value={locale} /><input type="hidden" name="id" value={x.id} />
+                        {VEHICLE_STATUSES.map((s) => (
+                          <button key={s} name="status" value={s} className={`badge ${x.status === s ? statusCls[s] : "bg-white text-slate-400 ring-1 ring-slate-200 hover:text-slate-700"}`}>{v[`st_${s}`]}</button>
+                        ))}
+                      </form>
+                    </td>
+                    <td>
+                      <Link href={`/${locale}/dashboard/documents?vehicle=${x.id}`} className={`badge ${expired ? "bg-red-100 text-red-700" : "bg-slate-100 text-slate-700"}`}>
+                        {x.documents.length}{expired ? ` · ${expired} ${d.doc.expired}` : ""}
+                      </Link>
+                    </td>
+                    <td className="whitespace-nowrap text-end">
+                      <Link href={`${base}?edit=${x.id}`} className="btn-ghost btn-sm">{d.dash.edit}</Link>
+                      <DeleteForm table="vehicles" id={x.id} locale={locale} d={d} />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </>
+  );
+}
