@@ -9,6 +9,9 @@ export async function GET(req: NextRequest) {
   }
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("nearby_companies", { p_lat: lat, p_lng: lng, p_limit: 24 });
-  if (error) return NextResponse.json({ error: "search failed" }, { status: 500 });
+  if (error) {
+    console.error("[nearby] nearby_companies :", error.message);
+    return NextResponse.json({ error: "search failed" }, { status: 500 });
+  }
   return NextResponse.json(data ?? [], { headers: { "cache-control": "no-store" } });
 }

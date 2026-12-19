@@ -13,7 +13,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ]);
   if (citiesError) console.error("[sitemap] cities :", citiesError.message);
   if (companiesError) console.error("[sitemap] public_companies :", companiesError.message);
-  const citySlugs = cities?.length ? cities.map((c) => c.slug) : DEFAULT_CITIES.map((c) => c.slug);
+  const citySlugs = [...new Set([...DEFAULT_CITIES.map((c) => c.slug), ...(cities ?? []).map((c) => c.slug)])];
   const paths = [
     "",
     ...citySlugs.map((s) => `/ville/${s}`),
