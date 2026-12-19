@@ -49,7 +49,8 @@ export function ForgotPasswordForm({ d, locale }: { d: Dict; locale: Locale }) {
   return (
     <form action={action} className="space-y-4">
       <input type="hidden" name="locale" value={locale} />
-      <div><label className="label">{d.auth.email}</label><input name="email" type="email" required className="input" autoComplete="email" dir="ltr" /></div>
+      <div><label className="label" htmlFor="forgot-email">{d.auth.email}</label><input id="forgot-email" name="email" type="email" required className="input" autoComplete="email" dir="ltr" /></div>
+      {state?.error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{d.auth.forgotError}</p>}
       <button className="btn-primary w-full" disabled={pending}>{d.auth.submitForgot}</button>
       <p className="text-center text-sm"><Link className="font-semibold text-brand-700" href={`/${locale}/connexion`}>{d.auth.backToLogin}</Link></p>
     </form>
@@ -62,7 +63,7 @@ export function ResetPasswordForm({ d, locale }: { d: Dict; locale: Locale }) {
   return (
     <form action={action} className="space-y-4">
       <input type="hidden" name="locale" value={locale} />
-      <div><label className="label">{d.auth.newPassword}</label><input name="password" type="password" required minLength={8} className="input" autoComplete="new-password" dir="ltr" /></div>
+      <div><label className="label" htmlFor="new-password">{d.auth.newPassword}</label><input id="new-password" name="password" type="password" required minLength={8} className="input" autoComplete="new-password" dir="ltr" /></div>
       {state?.error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{d.auth.resetError}</p>}
       <button className="btn-primary w-full" disabled={pending}>{d.auth.submitReset}</button>
     </form>

@@ -102,6 +102,7 @@ const fr = {
     resetExpired: "Ce lien a expiré ou a déjà été utilisé. Demandez un nouveau lien.",
     resetError: "Impossible d'enregistrer ce mot de passe. Réessayez avec un autre mot de passe.",
     backToLogin: "Retour à la connexion",
+    forgotError: "L'email n'a pas pu être envoyé pour le moment. Réessayez dans quelques minutes.",
   },
   onboarding: {
     title: "Votre société",

@@ -14,7 +14,7 @@ export default async function Header({ locale, d }: { locale: Locale; d: Dict })
           <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand-600 text-white">
             <AmbulanceIcon />
           </span>
-          <span className="text-lg max-[400px]:hidden">{d.meta.siteName}</span>
+          <span className="text-lg max-[400px]:sr-only">{d.meta.siteName}</span>
         </Link>
         <nav className="flex items-center gap-1">
           <LangSwitcher locale={locale} />
