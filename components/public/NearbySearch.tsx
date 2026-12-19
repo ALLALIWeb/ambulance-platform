@@ -1,43 +1,69 @@
 "use client";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { Locale } from "@/lib/constants";
 import type { Dict } from "@/lib/i18n";
-import type { PublicCompany } from "@/lib/types";
+import { t } from "@/lib/i18n";
+import type { City, PublicCompany } from "@/lib/types";
+import { nearestCities } from "@/lib/geo";
 import CompanyCard from "./CompanyCard";
 import { LocateIcon } from "../icons";
 
 type State = "idle" | "locating" | "loading" | "done" | "denied" | "unavailable" | "error";
 
-export default function NearbySearch({ d, locale, auto = true }: { d: Dict; locale: Locale; auto?: boolean }) {
+/** Position approximative d'abord (rapide, marche en intérieur), puis GPS précis si elle échoue. */
+function getPosition(): Promise<GeolocationPosition> {
+  const once = (opts: PositionOptions) =>
+    new Promise<GeolocationPosition>((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, opts));
+  return once({ enableHighAccuracy: false, timeout: 10000, maximumAge: 10 * 60 * 1000 }).catch((err: GeolocationPositionError) => {
+    if (err.code === err.PERMISSION_DENIED) throw err;
+    return once({ enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  });
+}
+
+export default function NearbySearch({ d, locale, cities = [], auto = true }: { d: Dict; locale: Locale; cities?: City[]; auto?: boolean }) {
   const [state, setState] = useState<State>("idle");
   const [results, setResults] = useState<PublicCompany[]>([]);
+  const [nearCity, setNearCity] = useState<City | null>(null);
 
-  const locate = useCallback(() => {
-    if (!("geolocation" in navigator)) return setState("unavailable");
+  const locate = useCallback(async () => {
+    if (typeof navigator === "undefined" || !("geolocation" in navigator) || !window.isSecureContext) return setState("unavailable");
     setState("locating");
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        setState("loading");
-        try {
-          const { latitude, longitude } = pos.coords;
-          const r = await fetch(`/api/nearby?lat=${latitude.toFixed(5)}&lng=${longitude.toFixed(5)}`);
-          if (!r.ok) throw new Error();
-          setResults(await r.json());
-          setState("done");
-        } catch {
-          setState("error");
-        }
-      },
-      (err) => setState(err.code === err.PERMISSION_DENIED ? "denied" : "unavailable"),
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 },
-    );
-  }, []);
+    let pos: GeolocationPosition;
+    try {
+      pos = await getPosition();
+    } catch (err) {
+      const e = err as GeolocationPositionError;
+      return setState(e?.code === 1 ? "denied" : "unavailable");
+    }
+    const { latitude, longitude } = pos.coords;
+    const near = nearestCities(latitude, longitude, cities, 1)[0];
+    setNearCity(near && near.km < 80 ? near.city : null);
+    setState("loading");
+    try {
+      const r = await fetch(`/api/nearby?lat=${latitude.toFixed(5)}&lng=${longitude.toFixed(5)}`, { cache: "no-store" });
+      if (!r.ok) throw new Error(String(r.status));
+      setResults(await r.json());
+      setState("done");
+    } catch {
+      setState("error");
+    }
+  }, [cities]);
 
   useEffect(() => {
-    if (auto) locate();
+    if (!auto) return;
+    // Si l'autorisation a déjà été refusée, on l'indique tout de suite au lieu d'attendre.
+    const p = navigator.permissions?.query?.({ name: "geolocation" as PermissionName });
+    if (p) p.then((s) => (s.state === "denied" ? setState("denied") : locate())).catch(() => locate());
+    else locate();
   }, [auto, locate]);
 
   const busy = state === "locating" || state === "loading";
+  const cityLink = nearCity && (
+    <Link href={`/${locale}/ville/${nearCity.slug}`} className="btn-primary mt-3 inline-flex">
+      {t(d.home.seeCity, { city: locale === "ar" ? nearCity.name_ar : nearCity.name_fr })}
+    </Link>
+  );
 
   return (
     <section>
@@ -50,10 +76,13 @@ export default function NearbySearch({ d, locale, auto = true }: { d: Dict; loca
       </div>
 
       {(state === "denied" || state === "unavailable" || state === "error") && (
-        <p className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">
-          {state === "denied" ? d.home.locateDenied : d.home.locateUnavailable}{" "}
-          <a href="#villes" className="font-semibold underline">{d.home.chooseCity}</a>
-        </p>
+        <div className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">
+          <p>
+            {state === "denied" ? d.home.locateDenied : state === "error" ? d.home.searchFailed : d.home.locateUnavailable}{" "}
+            <a href="#villes" className="font-semibold underline">{d.home.chooseCity}</a>
+          </p>
+          {state === "error" && cityLink}
+        </div>
       )}
 
       {busy && (
@@ -65,15 +94,21 @@ export default function NearbySearch({ d, locale, auto = true }: { d: Dict; loca
       )}
 
       {state === "done" && results.length === 0 && (
-        <p className="mt-6 rounded-xl bg-slate-100 p-6 text-center text-slate-600">{d.home.noResults}</p>
+        <div className="mt-6 rounded-xl bg-slate-100 p-6 text-center text-slate-600">
+          <p>{d.home.noResults}</p>
+          {cityLink}
+        </div>
       )}
 
       {state === "done" && results.length > 0 && (
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {results.map((c) => (
-            <CompanyCard key={c.id} c={c} d={d} locale={locale} />
-          ))}
-        </div>
+        <>
+          {nearCity && <p className="mt-4 text-sm text-slate-600">{t(d.home.nearestCity, { city: locale === "ar" ? nearCity.name_ar : nearCity.name_fr })}</p>}
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {results.map((c) => (
+              <CompanyCard key={c.id} c={c} d={d} locale={locale} />
+            ))}
+          </div>
+        </>
       )}
     </section>
   );

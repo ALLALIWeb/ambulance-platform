@@ -7,6 +7,7 @@ import { getCities, cityName } from "@/lib/cities";
 import { createClient } from "@/lib/supabase/server";
 import type { PublicCompany } from "@/lib/types";
 import CompanyCard from "@/components/public/CompanyCard";
+import { nearestCities } from "@/lib/geo";
 
 type P = { params: Promise<{ locale: string; city: string }> };
 
@@ -49,6 +50,15 @@ export default async function CityPage({ params }: P) {
   const companies = (data as PublicCompany[]) ?? [];
   const name = cityName(city, locale);
 
+  // Aucune société dans cette ville : on montre les plus proches.
+  let nearby: PublicCompany[] = [];
+  if (companies.length === 0) {
+    const { data: near, error } = await supabase.rpc("nearby_companies", { p_lat: city.lat, p_lng: city.lng, p_limit: 6 });
+    if (error) console.error("[ville] nearby_companies :", error.message);
+    nearby = (near as PublicCompany[]) ?? [];
+  }
+  const nearCities = nearestCities(city.lat, city.lng, cities.filter((c) => c.slug !== slug), 12).map((x) => x.city);
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "ItemList",
@@ -66,20 +76,32 @@ export default async function CityPage({ params }: P) {
       <p className="mt-2 text-slate-600">{t(d.city.subtitle, { city: name })}</p>
 
       {companies.length === 0 ? (
-        <p className="mt-8 rounded-xl bg-slate-100 p-6 text-center text-slate-600">{d.home.noResults}</p>
+        nearby.length > 0 ? (
+          <>
+            <p className="mt-8 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">{t(d.city.nearbyIntro, { city: name })}</p>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {nearby.map((c) => <CompanyCard key={c.id} c={c} d={d} locale={locale} />)}
+            </div>
+          </>
+        ) : (
+          <p className="mt-8 rounded-xl bg-slate-100 p-6 text-center text-slate-600">{d.home.noResults}</p>
+        )
       ) : (
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {companies.map((c) => <CompanyCard key={c.id} c={c} d={d} locale={locale} />)}
         </div>
       )}
 
-      <h2 className="mt-14 text-lg font-bold">{d.city.otherCities}</h2>
+      <h2 className="mt-14 text-lg font-bold">{d.city.nearCities}</h2>
       <div className="mt-3 flex flex-wrap gap-2">
-        {cities.filter((c) => c.slug !== slug).map((c) => (
+        {nearCities.map((c) => (
           <Link key={c.slug} href={`/${locale}/ville/${c.slug}`} className="badge bg-white px-3 py-1.5 text-sm text-slate-700 ring-1 ring-slate-200 hover:ring-brand-500">
             {cityName(c, locale)}
           </Link>
         ))}
+        <Link href={`/${locale}#villes`} className="badge bg-brand-50 px-3 py-1.5 text-sm font-semibold text-brand-700 ring-1 ring-brand-200">
+          {d.city.allCitiesLink}
+        </Link>
       </div>
     </div>
   );

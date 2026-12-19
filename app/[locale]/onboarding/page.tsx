@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { isLocale } from "@/lib/constants";
 import { getDict } from "@/lib/i18n";
 import { getMyCompany, requireUser } from "@/lib/auth";
-import { getCities } from "@/lib/cities";
+import { getCompanyFormCities } from "@/lib/cities";
 import CompanyForm from "@/components/dash/CompanyForm";
 
 export default async function Onboarding({ params }: { params: Promise<{ locale: string }> }) {
@@ -16,7 +16,7 @@ export default async function Onboarding({ params }: { params: Promise<{ locale:
     <div className="container-page max-w-3xl py-10">
       <h1 className="text-2xl font-bold">{d.onboarding.title}</h1>
       <p className="mb-6 mt-1 text-slate-600">{d.onboarding.subtitle}</p>
-      <CompanyForm d={d} locale={locale} cities={await getCities()} />
+      <CompanyForm d={d} locale={locale} cities={await getCompanyFormCities()} />
     </div>
   );
 }

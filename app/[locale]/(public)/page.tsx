@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { isLocale, type Locale } from "@/lib/constants";
 import { getDict } from "@/lib/i18n";
-import { getCities, cityName } from "@/lib/cities";
+import { getCities } from "@/lib/cities";
+import { MAJOR_CITY_SLUGS } from "@/lib/cities-data";
+import CityPicker from "@/components/public/CityPicker";
 import NearbySearch from "@/components/public/NearbySearch";
 import { LocateIcon, PhoneIcon, ShieldIcon, BuildingIcon } from "@/components/icons";
 
@@ -22,17 +24,13 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
 
       <div className="container-page -mt-6 space-y-14">
         <div className="card p-5 sm:p-8">
-          <NearbySearch d={d} locale={locale} />
+          <NearbySearch d={d} locale={locale} cities={cities} />
         </div>
 
         <section id="villes" className="scroll-mt-20">
           <h2 className="text-xl font-bold">{d.home.chooseCity}</h2>
-          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-            {cities.map((c) => (
-              <Link key={c.slug} href={`/${locale}/ville/${c.slug}`} className="card px-4 py-3 text-sm font-medium hover:border-brand-500 hover:text-brand-700">
-                {cityName(c, locale)}
-              </Link>
-            ))}
+          <div className="mt-4">
+            <CityPicker cities={cities} majorSlugs={MAJOR_CITY_SLUGS} d={d} locale={locale} />
           </div>
         </section>
 

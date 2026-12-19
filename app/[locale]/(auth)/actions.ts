@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { isLocale } from "@/lib/constants";
 import { SITE_URL } from "@/lib/site";
+import { RECOVERY_COOKIE } from "@/lib/recovery";
 
 export type AuthState = { error?: string; ok?: string } | undefined;
 
@@ -59,8 +60,12 @@ export async function requestPasswordReset(_: AuthState, form: FormData): Promis
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: `${origin}/api/auth/callback?next=/${locale}/nouveau-mot-de-passe`,
   });
-  // Même réponse que le compte existe ou non (on ne révèle pas quels emails sont inscrits).
-  if (error) console.error("[auth] resetPasswordForEmail :", error.message);
+  // Supabase répond pareil que le compte existe ou non ; une erreur ici veut dire que l'email n'est pas parti
+  // (limite d'envoi, service email…) : on le dit pour que la personne puisse réessayer.
+  if (error) {
+    console.error("[auth] resetPasswordForEmail :", error.message);
+    return { error: "send" };
+  }
   return { ok: "sent" };
 }
 
@@ -71,9 +76,12 @@ export async function updatePassword(_: AuthState, form: FormData): Promise<Auth
   if (password.length < 8) return { error: "reset" };
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { error: "expired" };
+  const store = await cookies();
+  // Le compte connecté doit être celui du lien de récupération ouvert il y a moins de 15 minutes.
+  if (!user || store.get(RECOVERY_COOKIE)?.value !== user.id) return { error: "expired" };
   const { error } = await supabase.auth.updateUser({ password });
   if (error) return { error: "reset" };
+  store.delete(RECOVERY_COOKIE);
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single();
   redirect(profile?.role === "driver" ? `/${locale}/chauffeur` : `/${locale}/dashboard`);
 }
