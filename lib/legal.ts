@@ -1,5 +1,6 @@
 // Modèles de textes juridiques — À FAIRE VALIDER PAR UN JURISTE avant mise en ligne.
 import type { Locale } from "./constants";
+import { CONTACT_EMAIL } from "./site";
 
 type S = { h: string; p: string }[];
 
@@ -10,7 +11,7 @@ export const TERMS: Record<Locale, S> = {
     { h: "3. Urgences vitales", p: "En cas d'urgence vitale, appelez en priorité la Protection Civile (15). La disponibilité des sociétés listées n'est pas garantie." },
     { h: "4. Sociétés inscrites", p: "Les sociétés s'engagent à détenir les autorisations requises pour le transport sanitaire et à fournir des informations exactes. L'éditeur peut suspendre toute fiche en cas d'information inexacte ou de plainte." },
     { h: "5. Abonnements", p: "La présence dans l'annuaire et les outils de gestion sont proposés aux sociétés sous forme d'abonnement mensuel. Les conditions tarifaires sont communiquées lors de l'inscription." },
-    { h: "6. Contact", p: "Pour toute question : [email de contact]." },
+    { h: "6. Contact", p: "Pour toute question : {email}." },
   ],
   ar: [
     { h: "1. الموضوع", p: "المنصة هي دليل كيربط العموم مع شركات خاصة للنقل الصحي. الناشر ماشي شركة إسعاف وما كيقوم بحتى نقل." },
@@ -18,7 +19,7 @@ export const TERMS: Record<Locale, S> = {
     { h: "3. الحالات الخطيرة", p: "فحالة الخطر على الحياة، عيط أولا للوقاية المدنية (15). توفر الشركات المعروضة ماشي مضمون." },
     { h: "4. الشركات المسجلة", p: "الشركات كتلتزم بأن عندها الرخص اللازمة للنقل الصحي وأن المعلومات ديالها صحيحة. الناشر يقدر يوقف أي شركة إلا كانت المعلومات غالطة ولا كاينة شكاية." },
     { h: "5. الاشتراكات", p: "الظهور فالدليل وأدوات التسيير كيتقدمو للشركات باشتراك شهري. الأثمنة كتعطى عند التسجيل." },
-    { h: "6. التواصل", p: "لأي سؤال: [البريد الإلكتروني]." },
+    { h: "6. التواصل", p: "لأي سؤال: {email}." },
   ],
 };
 
@@ -26,11 +27,23 @@ export const PRIVACY: Record<Locale, S> = {
   fr: [
     { h: "Visiteurs", p: "Votre position GPS est utilisée uniquement dans votre navigateur et dans la requête de recherche, pour trier les sociétés par distance. Elle n'est pas enregistrée. Nous comptabilisons de façon anonyme les clics « Appeler » et « WhatsApp » pour fournir des statistiques aux sociétés." },
     { h: "Sociétés", p: "Les données des sociétés (coordonnées, flotte, documents, clients, factures) sont stockées pour fournir le service et ne sont accessibles qu'à la société concernée et à l'administrateur de la plateforme." },
-    { h: "Loi 09-08", p: "Conformément à la loi 09-08, vous disposez d'un droit d'accès, de rectification et d'opposition. Traitement à déclarer auprès de la CNDP. Contact : [email]." },
+    { h: "Loi 09-08", p: "Conformément à la loi 09-08, vous disposez d'un droit d'accès, de rectification et d'opposition. Traitement à déclarer auprès de la CNDP. Contact : {email}." },
   ],
   ar: [
     { h: "الزوار", p: "الموقع ديالك كيتستعمل غير فالمتصفح وفطلب البحث باش نرتبو الشركات حسب المسافة، وما كيتسجلش. كنحسبو بلا ما نعرفو شكون الضغطات على «عيط» و«واتساب» باش نعطيو إحصائيات للشركات." },
     { h: "الشركات", p: "معلومات الشركات (التواصل، السيارات، الوثائق، الزبناء، الفاتورات) كتتسجل باش نقدمو الخدمة، وما كيشوفها غير الشركة المعنية ومدير المنصة." },
-    { h: "القانون 09-08", p: "طبقا للقانون 09-08، عندك الحق فالاطلاع والتصحيح والتعرض. المعالجة خاصها تتصرح عند CNDP. التواصل: [البريد]." },
+    { h: "القانون 09-08", p: "طبقا للقانون 09-08، عندك الحق فالاطلاع والتصحيح والتعرض. المعالجة خاصها تتصرح عند CNDP. التواصل: {email}." },
   ],
 };
+
+/**
+ * Remplace {email} par NEXT_PUBLIC_CONTACT_EMAIL.
+ * Sans email configuré : la section « Contact » est retirée et la phrase de contact est supprimée,
+ * pour ne jamais afficher de texte provisoire en ligne.
+ */
+export function withContact(sections: S): S {
+  if (CONTACT_EMAIL) return sections.map((s) => ({ ...s, p: s.p.replaceAll("{email}", CONTACT_EMAIL) }));
+  return sections
+    .filter((s) => !/^[^.!?]*\{email\}\.?\s*$/.test(s.p))
+    .map((s) => ({ ...s, p: s.p.replace(/\s*(Contact :|التواصل:)\s*\{email\}\.?/, "").trim() }));
+}

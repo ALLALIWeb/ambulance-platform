@@ -14,7 +14,7 @@ export default async function Header({ locale, d }: { locale: Locale; d: Dict })
           <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand-600 text-white">
             <AmbulanceIcon />
           </span>
-          <span className="text-lg">{d.meta.siteName}</span>
+          <span className="text-lg max-[400px]:hidden">{d.meta.siteName}</span>
         </Link>
         <nav className="flex items-center gap-1">
           <LangSwitcher locale={locale} />
@@ -27,7 +27,7 @@ export default async function Header({ locale, d }: { locale: Locale; d: Dict })
             </>
           ) : (
             <>
-              <Link href={`/${locale}/connexion`} className="btn-ghost btn-sm hidden sm:inline-flex">{d.nav.login}</Link>
+              <Link href={`/${locale}/connexion`} className="btn-ghost btn-sm">{d.nav.login}</Link>
               <Link href={`/${locale}/inscription`} className="btn-primary btn-sm">{d.nav.register}</Link>
             </>
           )}

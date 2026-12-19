@@ -25,7 +25,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
           <NearbySearch d={d} locale={locale} />
         </div>
 
-        <section>
+        <section id="villes" className="scroll-mt-20">
           <h2 className="text-xl font-bold">{d.home.chooseCity}</h2>
           <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
             {cities.map((c) => (
