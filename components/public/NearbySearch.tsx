@@ -51,7 +51,8 @@ export default function NearbySearch({ d, locale, auto = true }: { d: Dict; loca
 
       {(state === "denied" || state === "unavailable" || state === "error") && (
         <p className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">
-          {state === "denied" ? d.home.locateDenied : d.home.locateUnavailable}
+          {state === "denied" ? d.home.locateDenied : d.home.locateUnavailable}{" "}
+          <a href="#villes" className="font-semibold underline">{d.home.chooseCity}</a>
         </p>
       )}
 

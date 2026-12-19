@@ -29,7 +29,7 @@ Annuaire géolocalisé des sociétés d'ambulance (FR / AR) + outil de gestion p
    update public.profiles set role = 'admin'
    where id = (select id from auth.users where email = 'votre@email.com');
    ```
-5. **Auth Supabase** : *Authentication → URL Configuration* → ajoutez `https://votre-domaine/api/auth/callback` aux Redirect URLs.
+5. **Auth Supabase** : *Authentication → URL Configuration* → mettez `https://votre-domaine` en *Site URL* et ajoutez `https://votre-domaine/api/auth/callback**` aux Redirect URLs (inscription et « mot de passe oublié » passent par ce lien).
 6. **Déploiement Vercel** : importez le repo, ajoutez les variables d'environnement. Le cron (`vercel.json`) appelle `/api/cron/expiry-alerts` chaque jour à 07:00 UTC avec `CRON_SECRET`.
 
 ### Alertes WhatsApp (optionnel)
@@ -51,6 +51,8 @@ Formules (modifiables dans `lib/constants.ts`) : 1–3 ambulances 300 DH, 4–8 
 - La position GPS des visiteurs n'est jamais enregistrée.
 
 ## À faire avant la mise en ligne
+- Vérifier que la page d'accueil affiche bien les villes **depuis la base** : si la table `cities` est vide ou injoignable, le site affiche une liste de secours et écrit `[cities] …` dans les logs Vercel (migration 0001 non exécutée, ou mauvaises clés Supabase).
+- Renseigner `NEXT_PUBLIC_SITE_URL` et `NEXT_PUBLIC_CONTACT_EMAIL` dans Vercel, puis redéployer.
 - Faire relire **Conditions d'utilisation** et **Confidentialité** (`lib/legal.ts`) par un juriste, et déclarer le traitement à la **CNDP** (loi 09-08).
 - Vérifier le taux de TVA applicable au transport sanitaire avec votre comptable (réglable par société, 20 % par défaut).
 - Exiger l'autorisation de transport sanitaire de chaque société avant de la valider.
