@@ -23,12 +23,12 @@ export const getCities = cache(async (): Promise<City[]> => {
 });
 
 /**
- * Villes proposées dans le formulaire société : seulement celles présentes en base
- * (contrainte de clé étrangère), ou la liste intégrée si la base est vide.
+ * Villes proposées dans le formulaire société : uniquement celles présentes en base,
+ * car companies.city_slug y fait référence (pas de liste de secours ici).
  */
 export const getCompanyFormCities = cache(async (): Promise<City[]> => {
   const db = await getDbCities();
-  return db.length ? db.sort((a, b) => a.name_fr.localeCompare(b.name_fr, "fr")) : DEFAULT_CITIES;
+  return [...db].sort((a, b) => a.name_fr.localeCompare(b.name_fr, "fr"));
 });
 
 export const cityName = (c: City, locale: Locale) => (locale === "ar" ? c.name_ar : c.name_fr);
