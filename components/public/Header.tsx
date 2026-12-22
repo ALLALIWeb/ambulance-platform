@@ -20,10 +20,7 @@ export default async function Header({ locale, d }: { locale: Locale; d: Dict })
           <LangSwitcher locale={locale} />
           {user ? (
             <>
-              {profile?.role === "admin" && (
-                <Link href={`/${locale}/admin`} className="btn-ghost btn-sm hidden sm:inline-flex">{d.nav.admin}</Link>
-              )}
-              <Link href={profile?.role === "driver" ? `/${locale}/chauffeur` : `/${locale}/dashboard`} className="btn-dark btn-sm">{profile?.role === "driver" ? d.driverApp.title : d.nav.dashboard}</Link>
+              <Link href={`/${locale}/${profile?.role === "driver" ? "chauffeur" : profile?.role === "admin" ? "admin" : "dashboard"}`} className="btn-dark btn-sm">{profile?.role === "driver" ? d.driverApp.title : profile?.role === "admin" ? d.nav.admin : d.nav.dashboard}</Link>
             </>
           ) : (
             <>

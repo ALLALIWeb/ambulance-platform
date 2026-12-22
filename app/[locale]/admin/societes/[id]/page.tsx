@@ -50,7 +50,7 @@ export default async function AdminCompany({ params, searchParams }: { params: P
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Link href={`/${locale}/admin`} className="btn-ghost btn-sm">←</Link>
+          <Link href={`/${locale}/admin/societes`} className="btn-ghost btn-sm">←</Link>
           <h1 className="text-2xl font-bold">{c.name}</h1>
         </div>
         <form action={setCompanyStatus} className="flex gap-2">
