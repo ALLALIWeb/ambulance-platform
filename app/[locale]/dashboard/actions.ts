@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireCompany } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { identifierToEmail } from "@/lib/phone-login";
 import { sendPushToUsers } from "@/lib/push";
 import { getDict } from "@/lib/i18n";
 import { formatDateTime } from "@/lib/utils";
@@ -115,7 +116,7 @@ export async function saveDriver(f: FormData) {
 export async function createDriverAccess(f: FormData) {
   const { supabase, company, base } = await ctx(f);
   const driverId = str(f, "id") ?? fail("id");
-  const email = (str(f, "email") ?? fail("email")).toLowerCase();
+  const email = identifierToEmail(str(f, "identifier") ?? "") ?? fail("phone or email");
   const password = str(f, "password") ?? fail("password");
   if (password.length < 8) fail("password too short");
   // Vérifie (avec RLS) que le chauffeur appartient bien à la société

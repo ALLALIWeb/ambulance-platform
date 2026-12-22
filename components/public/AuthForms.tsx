@@ -11,7 +11,7 @@ export function LoginForm({ d, locale, next }: { d: Dict; locale: Locale; next?:
     <form action={action} className="space-y-4">
       <input type="hidden" name="locale" value={locale} />
       <input type="hidden" name="next" value={next ?? ""} />
-      <div><label className="label">{d.auth.email}</label><input name="email" type="email" required className="input" autoComplete="email" dir="ltr" /></div>
+      <div><label className="label" htmlFor="identifier">{d.auth.identifier}</label><input id="identifier" name="identifier" required className="input" autoComplete="username" autoCapitalize="none" placeholder="06…" dir="ltr" /></div>
       <div>
         <div className="flex items-center justify-between gap-2">
           <label className="label">{d.auth.password}</label>
@@ -28,15 +28,14 @@ export function LoginForm({ d, locale, next }: { d: Dict; locale: Locale; next?:
 
 export function RegisterForm({ d, locale }: { d: Dict; locale: Locale }) {
   const [state, action, pending] = useActionState(register, undefined);
-  if (state?.ok) return <p className="rounded-lg bg-emerald-50 p-4 text-emerald-800">{d.auth.checkEmail}</p>;
   return (
     <form action={action} className="space-y-4">
       <input type="hidden" name="locale" value={locale} />
       <div><label className="label">{d.auth.fullName}</label><input name="full_name" required className="input" autoComplete="name" /></div>
-      <div><label className="label">{d.auth.phone}</label><input name="phone" required className="input" autoComplete="tel" dir="ltr" /></div>
-      <div><label className="label">{d.auth.email}</label><input name="email" type="email" required className="input" autoComplete="email" dir="ltr" /></div>
+      <div><label className="label">{d.auth.phone}</label><input name="phone" type="tel" inputMode="tel" required className="input" autoComplete="tel" placeholder="06…" dir="ltr" /><p className="mt-1 text-xs text-slate-500">{d.auth.phoneHelp}</p></div>
+      <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
       <div><label className="label">{d.auth.password}</label><input name="password" type="password" required minLength={8} className="input" autoComplete="new-password" dir="ltr" /></div>
-      {state?.error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{state.error}</p>}
+      {state?.error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{d.auth.registerErrors[state.error as keyof typeof d.auth.registerErrors] ?? d.auth.registerErrors.failed}</p>}
       <button className="btn-primary w-full" disabled={pending}>{d.auth.submitRegister}</button>
       <p className="text-center text-sm text-slate-600">{d.auth.haveAccount} <Link className="font-semibold text-brand-700" href={`/${locale}/connexion`}>{d.nav.login}</Link></p>
     </form>

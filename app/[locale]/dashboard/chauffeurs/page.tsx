@@ -38,7 +38,7 @@ export default async function Drivers({ params, searchParams }: { params: Promis
           <p className="mb-4 mt-1 text-sm text-slate-600">{d.driverApp.accessHelp}</p>
           <input type="hidden" name="locale" value={locale} /><input type="hidden" name="id" value={access.id} />
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={d.auth.email} name="email" type="email" required dir="ltr" />
+            <Field label={d.auth.identifier} name="identifier" required defaultValue={access.phone} placeholder="06…" dir="ltr" />
             <Field label={d.auth.password} name="password" type="text" required dir="ltr" />
           </div>
           <div className="mt-4 flex justify-end gap-2">
