@@ -10,6 +10,7 @@ export default async function Onboarding({ params }: { params: Promise<{ locale:
   const locale = isLocale(l) ? l : "fr";
   const { profile } = await requireUser(locale);
   if (profile?.role === "driver") redirect(`/${locale}/chauffeur`);
+  if (profile?.role === "admin") redirect(`/${locale}/admin`);
   if (await getMyCompany()) redirect(`/${locale}/dashboard`);
   const d = getDict(locale);
   return (

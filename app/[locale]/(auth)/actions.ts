@@ -33,7 +33,7 @@ export async function login(_: AuthState, form: FormData): Promise<AuthState> {
     }
     redirect(`/${l}/chauffeur`);
   }
-  const safeNext = next.startsWith(`/${l}/`) ? next : `/${l}/dashboard`;
+  const safeNext = next.startsWith(`/${l}/`) ? next : `/${l}/${profile?.role === "admin" ? "admin" : "dashboard"}`;
   redirect(safeNext);
 }
 
@@ -110,5 +110,5 @@ export async function updatePassword(_: AuthState, form: FormData): Promise<Auth
   if (error) return { error: "reset" };
   store.delete(RECOVERY_COOKIE);
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single();
-  redirect(profile?.role === "driver" ? `/${locale}/chauffeur` : `/${locale}/dashboard`);
+  redirect(`/${locale}/${profile?.role === "driver" ? "chauffeur" : profile?.role === "admin" ? "admin" : "dashboard"}`);
 }

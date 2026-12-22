@@ -30,6 +30,7 @@ export async function requireCompany(locale: Locale) {
   const s = await requireUser(locale);
   if (s.profile?.role === "driver") redirect(`/${locale}/chauffeur`);
   const company = await getMyCompany();
+  if (!company && s.profile?.role === "admin") redirect(`/${locale}/admin`);
   if (!company) redirect(`/${locale}/onboarding`);
   return { ...s, company };
 }
