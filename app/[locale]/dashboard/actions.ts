@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireCompany } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { normalizePhone, phoneToLoginEmail } from "@/lib/phone-login";
 import { sendPushToUsers } from "@/lib/push";
 import { getDict } from "@/lib/i18n";
 import { formatDateTime } from "@/lib/utils";
@@ -48,6 +49,7 @@ export async function deleteRow(f: FormData) {
   const id = String(f.get("id"));
   if (table === "drivers") {
     const { data } = await supabase.from("drivers").select("user_id").eq("id", id).eq("company_id", company.id).maybeSingle();
+    if (data?.user_id) await assertDriverAccount(data.user_id);
     if (data?.user_id) await createAdminClient().auth.admin.deleteUser(data.user_id);
   }
   if (table === "documents") {
@@ -111,33 +113,68 @@ export async function saveDriver(f: FormData) {
   redirect(`${base}/chauffeurs`);
 }
 
-// Accès application chauffeur (compte Supabase créé côté serveur)
+// Accès application chauffeur : téléphone + mot de passe, choisis par le responsable de la société.
+
+/**
+ * Vérifie que le compte lié est bien un compte chauffeur avant toute action service-role :
+ * drivers.user_id est modifiable par la société, il ne suffit donc pas à prouver quoi que ce soit.
+ */
+async function assertDriverAccount(userId: string) {
+  const { data } = await createAdminClient().from("profiles").select("role").eq("id", userId).maybeSingle();
+  if (data?.role !== "driver") fail("forbidden");
+}
+
 export async function createDriverAccess(f: FormData) {
   const { supabase, company, base } = await ctx(f);
-  const driverId = str(f, "id") ?? fail("id");
-  const email = (str(f, "email") ?? fail("email")).toLowerCase();
-  const password = str(f, "password") ?? fail("password");
-  if (password.length < 8) fail("password too short");
+  const driverId = z.string().uuid().parse(str(f, "id"));
+  const back = `${base}/chauffeurs?access=${driverId}`;
+  const phone = normalizePhone(str(f, "phone") ?? "");
+  if (!phone) redirect(`${back}&err=phone`);
+  const password = String(f.get("password") || "");
+  if (password.length < 8) redirect(`${back}&err=password`);
   // Vérifie (avec RLS) que le chauffeur appartient bien à la société
   const { data: drv } = await supabase.from("drivers").select("id, full_name, user_id").eq("id", driverId).eq("company_id", company.id).maybeSingle();
   if (!drv) fail("forbidden");
   if (drv.user_id) fail("already has access");
+  const email = phoneToLoginEmail(phone);
   const admin = createAdminClient();
-  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name: drv.full_name } });
-  if (error) fail(error.message);
-  await admin.from("profiles").update({ role: "driver", full_name: drv.full_name }).eq("id", data.user.id);
-  await admin.from("drivers").update({ user_id: data.user.id, email }).eq("id", driverId);
+  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name: drv.full_name, phone: `+${phone}` } });
+  if (error) {
+    console.error("[chauffeurs] createUser :", error.code, error.message);
+    redirect(`${back}&err=${error.code === "email_exists" ? "exists" : error.code === "weak_password" ? "password" : "failed"}`);
+  }
+  const { error: roleError } = await admin.from("profiles").update({ role: "driver", full_name: drv.full_name }).eq("id", data.user.id);
+  const { error: linkError } = roleError ? { error: roleError } : await admin.from("drivers").update({ user_id: data.user.id, email }).eq("id", driverId);
+  if (linkError) {
+    // Ne pas laisser un compte à moitié créé qui bloquerait le numéro
+    console.error("[chauffeurs] liaison du compte :", linkError.message);
+    await admin.auth.admin.deleteUser(data.user.id);
+    redirect(`${back}&err=failed`);
+  }
   revalidatePath(`${base}/chauffeurs`);
   redirect(`${base}/chauffeurs`);
 }
 
-export async function revokeDriverAccess(f: FormData) {
+export async function setDriverPassword(f: FormData) {
   const { supabase, company, base } = await ctx(f);
-  const { data: drv } = await supabase.from("drivers").select("user_id").eq("id", String(f.get("id"))).eq("company_id", company.id).maybeSingle();
-  if (drv?.user_id) {
-    const admin = createAdminClient();
-    await admin.auth.admin.deleteUser(drv.user_id); // supprime aussi ses jetons push (cascade)
-  }
+  const driverId = z.string().uuid().parse(str(f, "id"));
+  const back = `${base}/chauffeurs?access=${driverId}`;
+  const password = String(f.get("password") || "");
+  if (password.length < 8) redirect(`${back}&err=password`);
+  const { data: drv } = await supabase.from("drivers").select("user_id").eq("id", driverId).eq("company_id", company.id).maybeSingle();
+  if (!drv?.user_id) fail("forbidden");
+  await assertDriverAccount(drv.user_id);
+  const { error } = await createAdminClient().auth.admin.updateUserById(drv.user_id, { password });
+  if (error) redirect(`${back}&err=${error.code === "weak_password" ? "password" : "failed"}`);
+  redirect(`${base}/chauffeurs`);
+}
+
+/** Active / désactive un chauffeur. Désactivé : connexion refusée et données inaccessibles tout de suite (RLS). */
+export async function setDriverActive(f: FormData) {
+  const { supabase, company, base } = await ctx(f);
+  const { error } = await supabase.from("drivers").update({ active: f.get("active") === "1" })
+    .eq("id", String(f.get("id"))).eq("company_id", company.id);
+  if (error) fail(error.message);
   revalidatePath(`${base}/chauffeurs`);
   redirect(`${base}/chauffeurs`);
 }

@@ -5,40 +5,67 @@ import { createClient } from "@/lib/supabase/server";
 import { isLocale } from "@/lib/constants";
 import { SITE_URL } from "@/lib/site";
 import { RECOVERY_COOKIE } from "@/lib/recovery";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { identifierToEmail, isPhoneLoginEmail, normalizePhone, phoneToLoginEmail } from "@/lib/phone-login";
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export type AuthState = { error?: string; ok?: string } | undefined;
 
 export async function login(_: AuthState, form: FormData): Promise<AuthState> {
   const locale = String(form.get("locale"));
   const next = String(form.get("next") || "");
+  const email = identifierToEmail(String(form.get("identifier") || ""));
+  if (!email) return { error: "invalid" };
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword({
-    email: String(form.get("email")),
+    email,
     password: String(form.get("password")),
   });
   if (error) return { error: "invalid" };
   const l = isLocale(locale) ? locale : "fr";
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", data.user.id).single();
-  if (profile?.role === "driver") redirect(`/${l}/chauffeur`);
+  if (profile?.role === "driver") {
+    const { data: drv } = await supabase.from("drivers").select("active").eq("user_id", data.user.id).maybeSingle();
+    if (!drv?.active) {
+      await supabase.auth.signOut();
+      return { error: "inactive" };
+    }
+    redirect(`/${l}/chauffeur`);
+  }
   const safeNext = next.startsWith(`/${l}/`) ? next : `/${l}/dashboard`;
   redirect(safeNext);
 }
 
 export async function register(_: AuthState, form: FormData): Promise<AuthState> {
-  const locale = String(form.get("locale"));
-  const supabase = await createClient();
-  const origin = (await headers()).get("origin") ?? SITE_URL;
-  const { data, error } = await supabase.auth.signUp({
-    email: String(form.get("email")),
-    password: String(form.get("password")),
-    options: {
-      data: { full_name: String(form.get("full_name")), phone: String(form.get("phone")) },
-      emailRedirectTo: `${origin}/api/auth/callback?next=/${locale}/onboarding`,
-    },
+  const l = String(form.get("locale"));
+  const locale = isLocale(l) ? l : "fr";
+  // Champ piège invisible : seuls les robots le remplissent.
+  if (form.get("website")) return { error: "failed" };
+  // Téléphone OU email, au choix de la société
+  const identifier = String(form.get("identifier") || "").trim();
+  const isEmail = identifier.includes("@");
+  const phone = isEmail ? null : normalizePhone(identifier);
+  const email = isEmail ? identifier.toLowerCase() : phone && phoneToLoginEmail(phone);
+  if (!email || isEmail && (!EMAIL_RE.test(email) || isPhoneLoginEmail(email))) return { error: "identifier" };
+  const password = String(form.get("password") || "");
+  if (password.length < 8) return { error: "password" };
+  // Pas d'email à confirmer : le compte est actif tout de suite, la société reste invisible jusqu'à validation.
+  const { error } = await createAdminClient().auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+    user_metadata: { full_name: String(form.get("full_name") || "").trim().slice(0, 120), phone: phone ? `+${phone}` : null },
   });
-  if (error) return { error: error.message };
-  if (data.session) redirect(`/${locale}/onboarding`);
-  return { ok: "checkEmail" };
+  if (error) {
+    if (error.code === "email_exists" || error.code === "user_already_exists") return { error: "exists" };
+    if (error.code === "weak_password") return { error: "password" };
+    console.error("[auth] createUser :", error.code, error.message);
+    return { error: "failed" };
+  }
+  const supabase = await createClient();
+  const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+  redirect(signInError ? `/${locale}/connexion` : `/${locale}/onboarding`);
 }
 
 export async function logout(form: FormData) {
@@ -54,7 +81,7 @@ export async function requestPasswordReset(_: AuthState, form: FormData): Promis
   const l = String(form.get("locale"));
   const locale = isLocale(l) ? l : "fr";
   const email = String(form.get("email") || "").trim();
-  if (!email) return { error: "invalid" };
+  if (!email.includes("@") || isPhoneLoginEmail(email)) return { error: "send" };
   const supabase = await createClient();
   const origin = (await headers()).get("origin") ?? SITE_URL;
   const { error } = await supabase.auth.resetPasswordForEmail(email, {

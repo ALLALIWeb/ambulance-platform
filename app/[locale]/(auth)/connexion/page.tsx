@@ -12,15 +12,15 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   };
 }
 
-export default async function Page({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ next?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ next?: string; inactive?: string }> }) {
   const { locale: l } = await params;
-  const { next } = await searchParams;
+  const { next, inactive } = await searchParams;
   const locale = isLocale(l) ? l : "fr";
   const d = getDict(locale);
   return (
     <>
       <h1 className="mb-6 text-2xl font-bold">{d.auth.loginTitle}</h1>
-      <LoginForm d={d} locale={locale} next={next} />
+      <LoginForm d={d} locale={locale} next={next} inactive={inactive === "1"} />
     </>
   );
 }

@@ -1,21 +1,21 @@
 import Link from "next/link";
 import { dashCtx } from "@/lib/dash";
 import type { Driver } from "@/lib/types";
-import { saveDriver, createDriverAccess, revokeDriverAccess } from "../actions";
-import { SubmitButton, ConfirmButton } from "@/components/ui/client";
+import { saveDriver, createDriverAccess, setDriverPassword, setDriverActive } from "../actions";
+import { SubmitButton } from "@/components/ui/client";
 import { Field, Checkbox, PageHeader, Empty } from "@/components/ui/form";
 import FormCard from "@/components/dash/FormCard";
 import DeleteForm from "@/components/dash/DeleteForm";
 import { PlusIcon } from "@/components/icons";
 
-export default async function Drivers({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ edit?: string; new?: string; access?: string }> }) {
+export default async function Drivers({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ edit?: string; new?: string; access?: string; err?: string }> }) {
   const { locale, d, supabase, company } = await dashCtx(params);
   const sp = await searchParams;
   const base = `/${locale}/dashboard/chauffeurs`;
   const { data } = await supabase.from("drivers").select("*, documents(expires_on)").eq("company_id", company.id).order("full_name");
   const drivers = (data ?? []) as (Driver & { documents: { expires_on: string | null }[] })[];
   const editing = sp.edit ? drivers.find((x) => x.id === sp.edit) : undefined;
-  const access = sp.access ? drivers.find((x) => x.id === sp.access && !x.user_id) : undefined;
+  const access = sp.access ? drivers.find((x) => x.id === sp.access) : undefined;
   const t = d.driver;
   const today = new Date().toISOString().slice(0, 10);
 
@@ -33,17 +33,18 @@ export default async function Drivers({ params, searchParams }: { params: Promis
         </FormCard>
       )}
       {access && (
-        <form action={createDriverAccess} className="card mb-6 p-6">
-          <h2 className="font-bold">{d.driverApp.access} · {access.full_name}</h2>
-          <p className="mb-4 mt-1 text-sm text-slate-600">{d.driverApp.accessHelp}</p>
+        <form action={access.user_id ? setDriverPassword : createDriverAccess} className="card mb-6 p-6">
+          <h2 className="font-bold">{access.user_id ? d.driverApp.newPassword : d.driverApp.access} · {access.full_name}</h2>
+          <p className="mb-4 mt-1 text-sm text-slate-600">{access.user_id ? d.driverApp.newPasswordHelp : d.driverApp.accessHelp}</p>
+          {sp.err && <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{d.auth.registerErrors[sp.err as keyof typeof d.auth.registerErrors] ?? d.auth.registerErrors.failed}</p>}
           <input type="hidden" name="locale" value={locale} /><input type="hidden" name="id" value={access.id} />
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={d.auth.email} name="email" type="email" required dir="ltr" />
+            {!access.user_id && <Field label={d.auth.phone} name="phone" type="tel" required defaultValue={access.phone} placeholder="06…" dir="ltr" />}
             <Field label={d.auth.password} name="password" type="text" required dir="ltr" />
           </div>
           <div className="mt-4 flex justify-end gap-2">
             <Link href={base} className="btn-ghost">{d.dash.cancel}</Link>
-            <SubmitButton>{d.driverApp.createAccess}</SubmitButton>
+            <SubmitButton>{access.user_id ? d.dash.save : d.driverApp.createAccess}</SubmitButton>
           </div>
         </form>
       )}
@@ -62,11 +63,15 @@ export default async function Drivers({ params, searchParams }: { params: Promis
                     <td><Link href={`/${locale}/dashboard/documents?driver=${x.id}`} className={`badge ${expired ? "bg-red-100 text-red-700" : "bg-slate-100 text-slate-700"}`}>{x.documents.length}{expired ? ` · ${expired} ${d.doc.expired}` : ""}</Link></td>
                     <td>
                       {x.user_id ? (
-                        <form action={revokeDriverAccess} className="flex items-center gap-1">
-                          <input type="hidden" name="locale" value={locale} /><input type="hidden" name="id" value={x.id} />
-                          <span className="badge bg-emerald-100 text-emerald-700" title={x.email ?? ""}>{d.driverApp.accessActive}</span>
-                          <ConfirmButton message={d.dash.confirmDelete}>×</ConfirmButton>
-                        </form>
+                        <div className="flex flex-wrap items-center gap-1">
+                          <span className={`badge ${x.active ? "bg-emerald-100 text-emerald-700" : "bg-slate-200 text-slate-600"}`}>{x.active ? d.driverApp.accessActive : d.driverApp.accessInactive}</span>
+                          <form action={setDriverActive} key={x.active ? "on" : "off"}>
+                            <input type="hidden" name="locale" value={locale} /><input type="hidden" name="id" value={x.id} />
+                            <input type="hidden" name="active" value={x.active ? "0" : "1"} />
+                            <button className="btn-outline btn-sm">{x.active ? d.driverApp.deactivate : d.driverApp.activate}</button>
+                          </form>
+                          <Link href={`${base}?access=${x.id}`} className="btn-ghost btn-sm">{d.driverApp.newPassword}</Link>
+                        </div>
                       ) : (
                         <Link href={`${base}?access=${x.id}`} className="btn-outline btn-sm">{d.driverApp.createAccess}</Link>
                       )}

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { isLocale } from "@/lib/constants";
 
 async function ctx(f: FormData) {
@@ -54,4 +55,19 @@ export async function setDates(f: FormData) {
   }).eq("id", id);
   revalidatePath(`/${locale}/admin`, "layout");
   redirect(`/${locale}/admin/societes/${id}`);
+}
+
+/** Nouveau mot de passe pour le responsable d'une société (compte par téléphone : pas de lien par email). */
+export async function resetOwnerPassword(f: FormData) {
+  const { supabase, locale, id } = await ctx(f);
+  const back = `/${locale}/admin/societes/${id}`;
+  const password = String(f.get("password") || "");
+  if (password.length < 8) redirect(`${back}?mdp=erreur`);
+  const { data: company } = await supabase.from("companies").select("owner_id").eq("id", id).single();
+  if (!company) redirect(`${back}?mdp=erreur`);
+  const { data: owner } = await supabase.from("profiles").select("role").eq("id", company.owner_id).single();
+  if (owner?.role !== "company") redirect(`${back}?mdp=erreur`); // jamais sur un compte admin
+  const { error } = await createAdminClient().auth.admin.updateUserById(company.owner_id, { password });
+  if (error) console.error("[admin] updateUserById :", error.code, error.message);
+  redirect(`${back}?mdp=${error ? "erreur" : "ok"}`);
 }

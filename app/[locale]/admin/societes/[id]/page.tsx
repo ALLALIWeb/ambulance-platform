@@ -5,10 +5,11 @@ import { getDict } from "@/lib/i18n";
 import { getSession } from "@/lib/auth";
 import type { Company } from "@/lib/types";
 import { formatDate, formatMAD } from "@/lib/utils";
-import { setCompanyStatus, extendSubscription, setDates } from "../../actions";
+import { setCompanyStatus, extendSubscription, setDates, resetOwnerPassword } from "../../actions";
 import { SubmitButton } from "@/components/ui/client";
 
-export default async function AdminCompany({ params }: { params: Promise<{ locale: string; id: string }> }) {
+export default async function AdminCompany({ params, searchParams }: { params: Promise<{ locale: string; id: string }>; searchParams: Promise<{ mdp?: string }> }) {
+  const { mdp } = await searchParams;
   const { locale: l, id } = await params;
   const locale = isLocale(l) ? l : "fr";
   const d = getDict(locale);
@@ -89,6 +90,13 @@ export default async function AdminCompany({ params }: { params: Promise<{ local
             <div><label className="label">{d.dash.featuredUntil}</label><input type="date" name="featured_until" defaultValue={c.featured_until ?? ""} className="input" /></div>
             <div><label className="label">{a.notes}</label><textarea name="admin_notes" rows={3} defaultValue={c.admin_notes ?? ""} className="input" /></div>
             <SubmitButton className="btn-dark w-full">{d.dash.save}</SubmitButton>
+          </form>
+          <form action={resetOwnerPassword} className="space-y-3 border-t border-slate-100 pt-4">
+            {base}
+            <div><label className="label" htmlFor="owner-password">{a.resetPassword}</label><input id="owner-password" name="password" type="text" required minLength={8} autoComplete="off" className="input" dir="ltr" /></div>
+            <p className="text-xs text-slate-500">{a.resetPasswordHelp}</p>
+            {mdp && <p className={`rounded-lg p-3 text-sm ${mdp === "ok" ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700"}`}>{mdp === "ok" ? a.resetPasswordOk : a.resetPasswordError}</p>}
+            <SubmitButton className="btn-outline w-full">{d.dash.save}</SubmitButton>
           </form>
         </section>
       </div>
