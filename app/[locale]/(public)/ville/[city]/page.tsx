@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { PublicCompany } from "@/lib/types";
 import CompanyCard from "@/components/public/CompanyCard";
 import { nearestCities } from "@/lib/geo";
+import { shareMetadata } from "@/lib/seo";
 
 type P = { params: Promise<{ locale: string; city: string }> };
 
@@ -26,9 +27,12 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
   const { city } = await load(slug);
   if (!city) return {};
   const name = cityName(city, locale);
+  const title = t(d.city.title, { city: name });
+  const description = t(d.city.subtitle, { city: name });
   return {
-    title: t(d.city.title, { city: name }),
-    description: t(d.city.subtitle, { city: name }),
+    title,
+    description,
+    ...shareMetadata(locale, title, description, `/${locale}/ville/${slug}`),
     alternates: { canonical: `/${locale}/ville/${slug}`, languages: { fr: `/fr/ville/${slug}`, ar: `/ar/ville/${slug}` } },
   };
 }

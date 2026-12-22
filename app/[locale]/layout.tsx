@@ -4,6 +4,7 @@ import "../globals.css";
 import { LOCALES, isLocale } from "@/lib/constants";
 import { getDict } from "@/lib/i18n";
 import { SITE_URL } from "@/lib/site";
+import { shareMetadata } from "@/lib/seo";
 
 export function generateStaticParams() {
   return LOCALES.map((locale) => ({ locale }));
@@ -17,6 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
     title: { default: `${d.meta.siteName} — ${d.meta.tagline}`, template: `%s · ${d.meta.siteName}` },
     description: d.meta.description,
     alternates: { languages: { fr: "/fr", ar: "/ar" } },
+    ...shareMetadata(isLocale(locale) ? locale : "fr", `${d.meta.siteName} — ${d.meta.tagline}`, d.meta.description),
     manifest: "/manifest.webmanifest",
     icons: { icon: "/favicon.png", apple: "/icons/apple-touch-icon.png" },
     appleWebApp: { capable: true, title: d.meta.siteName, statusBarStyle: "default" },
