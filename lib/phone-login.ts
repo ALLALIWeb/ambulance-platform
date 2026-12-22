@@ -23,6 +23,7 @@ export const phoneToLoginEmail = (phone: string) => `${phone}@${DOMAIN}`;
 export const isPhoneLoginEmail = (email: string | null | undefined) => Boolean(email?.endsWith(`@${DOMAIN}`));
 
 /** Identifiant saisi (téléphone ou email) → email du compte Supabase, ou null si invalide. */
+
 export function identifierToEmail(input: string): string | null {
   const v = input.trim();
   if (v.includes("@")) return v.toLowerCase();

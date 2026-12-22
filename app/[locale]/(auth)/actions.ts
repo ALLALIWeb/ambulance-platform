@@ -8,6 +8,8 @@ import { RECOVERY_COOKIE } from "@/lib/recovery";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { identifierToEmail, isPhoneLoginEmail, normalizePhone, phoneToLoginEmail } from "@/lib/phone-login";
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export type AuthState = { error?: string; ok?: string } | undefined;
 
 export async function login(_: AuthState, form: FormData): Promise<AuthState> {
@@ -23,7 +25,14 @@ export async function login(_: AuthState, form: FormData): Promise<AuthState> {
   if (error) return { error: "invalid" };
   const l = isLocale(locale) ? locale : "fr";
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", data.user.id).single();
-  if (profile?.role === "driver") redirect(`/${l}/chauffeur`);
+  if (profile?.role === "driver") {
+    const { data: drv } = await supabase.from("drivers").select("active").eq("user_id", data.user.id).maybeSingle();
+    if (!drv?.active) {
+      await supabase.auth.signOut();
+      return { error: "inactive" };
+    }
+    redirect(`/${l}/chauffeur`);
+  }
   const safeNext = next.startsWith(`/${l}/`) ? next : `/${l}/dashboard`;
   redirect(safeNext);
 }
@@ -33,17 +42,20 @@ export async function register(_: AuthState, form: FormData): Promise<AuthState>
   const locale = isLocale(l) ? l : "fr";
   // Champ piège invisible : seuls les robots le remplissent.
   if (form.get("website")) return { error: "failed" };
-  const phone = normalizePhone(String(form.get("phone") || ""));
-  if (!phone) return { error: "phone" };
+  // Téléphone OU email, au choix de la société
+  const identifier = String(form.get("identifier") || "").trim();
+  const isEmail = identifier.includes("@");
+  const phone = isEmail ? null : normalizePhone(identifier);
+  const email = isEmail ? identifier.toLowerCase() : phone && phoneToLoginEmail(phone);
+  if (!email || isEmail && (!EMAIL_RE.test(email) || isPhoneLoginEmail(email))) return { error: "identifier" };
   const password = String(form.get("password") || "");
   if (password.length < 8) return { error: "password" };
-  const email = phoneToLoginEmail(phone);
   // Pas d'email à confirmer : le compte est actif tout de suite, la société reste invisible jusqu'à validation.
   const { error } = await createAdminClient().auth.admin.createUser({
     email,
     password,
     email_confirm: true,
-    user_metadata: { full_name: String(form.get("full_name") || "").trim().slice(0, 120), phone: `+${phone}` },
+    user_metadata: { full_name: String(form.get("full_name") || "").trim().slice(0, 120), phone: phone ? `+${phone}` : null },
   });
   if (error) {
     if (error.code === "email_exists" || error.code === "user_already_exists") return { error: "exists" };
