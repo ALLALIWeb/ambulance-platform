@@ -5,6 +5,7 @@ import { isLocale, type Locale } from "@/lib/constants";
 import { getDict, type Dict } from "@/lib/i18n";
 import { getCities, cityName } from "@/lib/cities";
 import { createClient } from "@/lib/supabase/server";
+import { shareMetadata } from "@/lib/seo";
 import type { PublicCompany } from "@/lib/types";
 import { ContactButtons } from "@/components/public/CompanyCard";
 import TrackView from "@/components/public/TrackView";
@@ -20,11 +21,18 @@ async function getCompany(slug: string) {
 }
 
 export async function generateMetadata({ params }: P): Promise<Metadata> {
-  const { locale, slug } = await params;
+  const { locale: l, slug } = await params;
+  const locale: Locale = isLocale(l) ? l : "fr";
   const c = await getCompany(slug);
   if (!c) return {};
-  const desc = (locale === "ar" ? c.description_ar : c.description_fr) ?? undefined;
-  return { title: c.name, description: desc, alternates: { canonical: `/${locale}/societe/${slug}` } };
+  const desc = (locale === "ar" ? c.description_ar || c.description_fr : c.description_fr || c.description_ar) || undefined;
+  const path = `/${locale}/societe/${slug}`;
+  return {
+    title: c.name,
+    description: desc,
+    ...shareMetadata(locale, c.name, desc ?? getDict(locale).meta.description, path),
+    alternates: { canonical: path },
+  };
 }
 
 export default async function CompanyPage({ params }: P) {

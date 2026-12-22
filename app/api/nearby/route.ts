@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { PublicCompany } from "@/lib/types";
 
 const LIMIT = 24;
+const PAGE_SIZE = 500;
 const FEATURED_RADIUS_KM = 25;
 
 function distanceKm(lat1: number, lng1: number, lat2: number, lng2: number) {
@@ -29,20 +30,30 @@ export async function GET(req: NextRequest) {
 
   // 2) Secours : la vue publique + calcul de distance ici, pour que la recherche marche
   //    même si la fonction SQL est absente ou cassée dans la base.
-  const { data: rows, error: viewError } = await supabase
-    .from("public_companies")
-    .select("id, name, slug, city_slug, address, phone, whatsapp, is_24h, services, lat, lng, featured, vehicle_count");
-  if (viewError) {
-    console.error("[nearby] public_companies :", viewError.code, viewError.message);
-    return NextResponse.json({ error: "search failed" }, { status: 500 });
+  //    PostgREST plafonne chaque réponse (1000 lignes par défaut) : on lit par pages.
+  const rows: PublicCompany[] = [];
+  for (;;) {
+    const { data: page, error: viewError } = await supabase
+      .from("public_companies")
+      .select("id, name, slug, city_slug, address, phone, whatsapp, is_24h, services, lat, lng, featured, vehicle_count")
+      .order("id")
+      .range(rows.length, rows.length + PAGE_SIZE - 1);
+    if (viewError) {
+      console.error("[nearby] public_companies :", viewError.code, viewError.message);
+      return NextResponse.json({ error: "search failed" }, { status: 500 });
+    }
+    rows.push(...((page ?? []) as PublicCompany[]));
+    if ((page?.length ?? 0) < PAGE_SIZE) break;
   }
-  const results = ((rows ?? []) as PublicCompany[])
-    .map((c) => ({ ...c, distance_km: Math.round(distanceKm(lat, lng, c.lat, c.lng) * 10) / 10 }))
+  // Tri sur la distance exacte (comme la fonction SQL), arrondi seulement à l'affichage.
+  const results = rows
+    .map((c) => ({ ...c, distance_km: distanceKm(lat, lng, c.lat, c.lng) }))
     .sort((a, b) => {
       const fa = a.featured && a.distance_km <= FEATURED_RADIUS_KM ? 1 : 0;
       const fb = b.featured && b.distance_km <= FEATURED_RADIUS_KM ? 1 : 0;
       return fb - fa || a.distance_km - b.distance_km;
     })
-    .slice(0, LIMIT);
+    .slice(0, LIMIT)
+    .map((c) => ({ ...c, distance_km: Math.round(c.distance_km * 10) / 10 }));
   return NextResponse.json(results, { headers });
 }
