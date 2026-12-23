@@ -20,7 +20,7 @@ export default async function AdminCompany({ params, searchParams }: { params: P
   const c = data as Company;
   const since30 = new Date(Date.now() - 30 * 86_400_000).toISOString();
   const [{ data: owner }, { count: fleet }, { data: events }, { count: docs }] = await Promise.all([
-    supabase.from("profiles").select("full_name, phone").eq("id", c.owner_id).maybeSingle(),
+    c.owner_id ? supabase.from("profiles").select("full_name, phone").eq("id", c.owner_id).maybeSingle() : { data: null },
     supabase.from("vehicles").select("id", { count: "exact", head: true }).eq("company_id", id),
     supabase.from("contact_events").select("kind").eq("company_id", id).gte("created_at", since30),
     supabase.from("documents").select("id", { count: "exact", head: true }).eq("company_id", id),
@@ -52,6 +52,7 @@ export default async function AdminCompany({ params, searchParams }: { params: P
         <div className="flex items-center gap-3">
           <Link href={`/${locale}/admin/societes`} className="btn-ghost btn-sm">←</Link>
           <h1 className="text-2xl font-bold">{c.name}</h1>
+          {c.is_demo && <span className="badge bg-slate-900 text-white">{d.demo.badge}</span>}
         </div>
         <form action={setCompanyStatus} className="flex gap-2">
           {base}
@@ -91,13 +92,13 @@ export default async function AdminCompany({ params, searchParams }: { params: P
             <div><label className="label">{a.notes}</label><textarea name="admin_notes" rows={3} defaultValue={c.admin_notes ?? ""} className="input" /></div>
             <SubmitButton className="btn-dark w-full">{d.dash.save}</SubmitButton>
           </form>
-          <form action={resetOwnerPassword} className="space-y-3 border-t border-slate-100 pt-4">
+          {c.owner_id && <form action={resetOwnerPassword} className="space-y-3 border-t border-slate-100 pt-4">
             {base}
             <div><label className="label" htmlFor="owner-password">{a.resetPassword}</label><input id="owner-password" name="password" type="text" required minLength={8} autoComplete="off" className="input" dir="ltr" /></div>
             <p className="text-xs text-slate-500">{a.resetPasswordHelp}</p>
             {mdp && <p className={`rounded-lg p-3 text-sm ${mdp === "ok" ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700"}`}>{mdp === "ok" ? a.resetPasswordOk : a.resetPasswordError}</p>}
             <SubmitButton className="btn-outline w-full">{d.dash.save}</SubmitButton>
-          </form>
+          </form>}
         </section>
       </div>
     </div>

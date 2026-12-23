@@ -64,7 +64,7 @@ export async function resetOwnerPassword(f: FormData) {
   const password = String(f.get("password") || "");
   if (password.length < 8) redirect(`${back}?mdp=erreur`);
   const { data: company } = await supabase.from("companies").select("owner_id").eq("id", id).single();
-  if (!company) redirect(`${back}?mdp=erreur`);
+  if (!company?.owner_id) redirect(`${back}?mdp=erreur`);
   const { data: owner } = await supabase.from("profiles").select("role").eq("id", company.owner_id).single();
   if (owner?.role !== "company") redirect(`${back}?mdp=erreur`); // jamais sur un compte admin
   const { error } = await createAdminClient().auth.admin.updateUserById(company.owner_id, { password });

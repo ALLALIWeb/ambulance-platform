@@ -3,6 +3,7 @@ import { getDict } from "@/lib/i18n";
 import { requireDriver } from "@/lib/auth";
 import { logout } from "@/app/[locale]/(auth)/actions";
 import LangSwitcher from "@/components/public/LangSwitcher";
+import DemoBanner from "@/components/DemoBanner";
 import NativeBridge from "@/components/NativeBridge";
 import { AmbulanceIcon } from "@/components/icons";
 
@@ -16,6 +17,7 @@ export default async function DriverLayout({ children, params }: { children: Rea
   return (
     <div className="min-h-screen bg-slate-100 pb-10">
       <NativeBridge />
+      <DemoBanner d={d} locale={locale} />
       <header className="sticky top-0 z-20 bg-slate-900 pt-[env(safe-area-inset-top)] text-white">
         <div className="mx-auto flex max-w-xl items-center justify-between px-4 py-3">
           <div className="flex min-w-0 items-center gap-3">

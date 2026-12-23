@@ -14,8 +14,18 @@ export function track(companyId: string, kind: "call" | "whatsapp" | "view") {
   } catch {}
 }
 
-export function ContactButtons({ c, d, size = "md" }: { c: Pick<PublicCompany, "id" | "phone" | "whatsapp">; d: Dict; size?: "md" | "lg" }) {
+export function ContactButtons({ c, d, size = "md" }: { c: Pick<PublicCompany, "id" | "phone" | "whatsapp" | "is_demo">; d: Dict; size?: "md" | "lg" }) {
   const cls = size === "lg" ? "py-3.5 text-base" : "";
+  // Fiche de démo : numéro fictif, on n'appelle jamais.
+  if (c.is_demo) {
+    const stop = () => alert(d.demo.noCall);
+    return (
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" onClick={stop} className={`btn-primary ${cls}`}><PhoneIcon className="h-4 w-4" /> {d.company.call}</button>
+        <button type="button" onClick={stop} className={`btn-green ${cls}`}><WhatsAppIcon className="h-4 w-4" /> {d.company.whatsapp}</button>
+      </div>
+    );
+  }
   return (
     <div className="grid grid-cols-2 gap-2">
       <a href={`tel:${c.phone.replace(/\s/g, "")}`} onClick={() => track(c.id, "call")} className={`btn-primary ${cls}`}>
@@ -45,6 +55,7 @@ export default function CompanyCard({ c, d, locale }: { c: PublicCompany; d: Dic
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="truncate text-lg font-bold">{c.name}</h3>
+            {c.is_demo && <span className="badge bg-slate-900 text-white">{d.demo.badge}</span>}
             {c.featured && (
               <span className="badge bg-amber-100 text-amber-800"><StarIcon className="h-3 w-3" /> {d.company.featured}</span>
             )}

@@ -4,11 +4,14 @@ import type { Driver } from "@/lib/types";
 import { saveDriver, createDriverAccess, setDriverPassword, setDriverActive } from "../actions";
 import { SubmitButton } from "@/components/ui/client";
 import { Field, Checkbox, PageHeader, Empty } from "@/components/ui/form";
+import DriverPhotos from "@/components/dash/DriverPhotos";
+import { DRIVER_PHOTOS } from "@/lib/driver-photos";
+import { driverPhotoPaths, driverPhotoUrls } from "@/lib/driver-photos-server";
 import FormCard from "@/components/dash/FormCard";
 import DeleteForm from "@/components/dash/DeleteForm";
 import { PlusIcon } from "@/components/icons";
 
-export default async function Drivers({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ edit?: string; new?: string; access?: string; err?: string }> }) {
+export default async function Drivers({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ edit?: string; new?: string; access?: string; err?: string; photos?: string }> }) {
   const { locale, d, supabase, company } = await dashCtx(params);
   const sp = await searchParams;
   const base = `/${locale}/dashboard/chauffeurs`;
@@ -16,6 +19,7 @@ export default async function Drivers({ params, searchParams }: { params: Promis
   const drivers = (data ?? []) as (Driver & { documents: { expires_on: string | null }[] })[];
   const editing = sp.edit ? drivers.find((x) => x.id === sp.edit) : undefined;
   const access = sp.access ? drivers.find((x) => x.id === sp.access) : undefined;
+  const photosOf = sp.photos ? drivers.find((x) => x.id === sp.photos) : undefined;
   const t = d.driver;
   const today = new Date().toISOString().slice(0, 10);
 
@@ -31,6 +35,12 @@ export default async function Drivers({ params, searchParams }: { params: Promis
           <Field label={t.cin} name="cin" defaultValue={editing?.cin} dir="ltr" />
           <Checkbox label={t.active} name="active" defaultChecked={editing?.active ?? true} />
         </FormCard>
+      )}
+      {photosOf && (
+        <section className="card mb-6 p-6">
+          <div className="mb-2 flex items-center justify-between gap-3"><h2 className="font-bold">{d.photos.title} · {photosOf.full_name}</h2><Link href={base} className="btn-ghost btn-sm">{d.dash.cancel}</Link></div>
+          <DriverPhotos driverId={photosOf.id} urls={await driverPhotoUrls(photosOf)} d={d} locale={locale} />
+        </section>
       )}
       {access && (
         <form action={access.user_id ? setDriverPassword : createDriverAccess} className="card mb-6 p-6">
@@ -59,7 +69,7 @@ export default async function Drivers({ params, searchParams }: { params: Promis
                   <tr key={x.id}>
                     <td className="font-semibold">{x.full_name}</td>
                     <td dir="ltr">{x.phone ?? "—"}</td>
-                    <td dir="ltr">{x.cin ?? "—"}</td>
+                    <td><span dir="ltr">{x.cin ?? "—"}</span><Link href={`${base}?photos=${x.id}`} className="block text-xs font-semibold text-brand-700 hover:underline">{d.photos.short} {Object.keys(driverPhotoPaths(x)).length}/{DRIVER_PHOTOS.length}</Link></td>
                     <td><Link href={`/${locale}/dashboard/documents?driver=${x.id}`} className={`badge ${expired ? "bg-red-100 text-red-700" : "bg-slate-100 text-slate-700"}`}>{x.documents.length}{expired ? ` · ${expired} ${d.doc.expired}` : ""}</Link></td>
                     <td>
                       {x.user_id ? (

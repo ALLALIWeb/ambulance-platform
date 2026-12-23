@@ -3,6 +3,7 @@ import { isLocale, planForFleet, FEATURED_PRICE } from "@/lib/constants";
 import { getDict } from "@/lib/i18n";
 import { getSession } from "@/lib/auth";
 import { getCities, cityName } from "@/lib/cities";
+import { getDemoCompanyId } from "@/lib/demo";
 import { fetchAll } from "@/lib/fetch-all";
 import { formatDate, formatMAD } from "@/lib/utils";
 import { Empty } from "@/components/ui/form";
@@ -20,6 +21,7 @@ export default async function AdminDashboard({ params }: { params: Promise<{ loc
   const d = getDict(locale);
   const a = d.admin;
   const { supabase } = await getSession();
+  const demo = Boolean(await getDemoCompanyId()); // en mode démo : uniquement les données de démo, sinon jamais
   const now = Date.now();
   const days = Array.from({ length: 30 }, (_, i) => dayKey.format(new Date(now - (29 - i) * DAY)));
   const today = days[29];
@@ -27,10 +29,10 @@ export default async function AdminDashboard({ params }: { params: Promise<{ loc
   const since30 = new Date(now - 30 * DAY).toISOString();
 
   const [companies, events, drivers, trips, accounts, cities] = await Promise.all([
-    fetchAll<Company>((from, to) => supabase.from("companies").select("id, name, city_slug, phone, status, subscription_until, featured_until, created_at, vehicles(count)").order("created_at", { ascending: false }).order("id").range(from, to)),
-    fetchAll<Event>((from, to) => supabase.from("contact_events").select("company_id, kind, created_at").gte("created_at", since30).order("id").range(from, to)),
-    supabase.from("drivers").select("id", { count: "exact", head: true }).eq("active", true),
-    supabase.from("trips").select("id", { count: "exact", head: true }).eq("status", "done").gte("trip_date", since30),
+    fetchAll<Company>((from, to) => supabase.from("companies").select("id, name, city_slug, phone, status, subscription_until, featured_until, created_at, vehicles(count)").eq("is_demo", demo).order("created_at", { ascending: false }).order("id").range(from, to)),
+    fetchAll<Event>((from, to) => supabase.from("contact_events").select("company_id, kind, created_at, companies!inner(is_demo)").eq("companies.is_demo", demo).gte("created_at", since30).order("id").range(from, to)),
+    supabase.from("drivers").select("id, companies!inner(is_demo)", { count: "exact", head: true }).eq("active", true).eq("companies.is_demo", demo),
+    supabase.from("trips").select("id, companies!inner(is_demo)", { count: "exact", head: true }).eq("status", "done").eq("companies.is_demo", demo).gte("trip_date", since30),
     supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "company"),
     getCities(),
   ]);

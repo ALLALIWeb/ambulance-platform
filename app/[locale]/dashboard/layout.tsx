@@ -2,6 +2,7 @@ import { dashCtx } from "@/lib/dash";
 import Sidebar from "@/components/dash/Sidebar";
 import { logout } from "@/app/[locale]/(auth)/actions";
 import LangSwitcher from "@/components/public/LangSwitcher";
+import DemoBanner from "@/components/DemoBanner";
 import NativeBridge from "@/components/NativeBridge";
 
 export default async function DashLayout({ children, params }: { children: React.ReactNode; params: Promise<{ locale: string }> }) {
@@ -28,6 +29,7 @@ export default async function DashLayout({ children, params }: { children: React
       <NativeBridge />
       <Sidebar locale={locale} d={d} companyName={company.name} isAdmin={profile?.role === "admin"} logout={logoutForm} />
       <div className="min-w-0 flex-1">
+        <DemoBanner d={d} locale={locale} />
         {banner && <div className={`no-print px-6 py-3 text-sm font-medium ${banner[0]}`}>{banner[1]}</div>}
         <div className="mx-auto max-w-6xl p-4 sm:p-8">{children}</div>
       </div>

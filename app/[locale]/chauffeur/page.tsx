@@ -5,6 +5,8 @@ import type { Trip, Vehicle } from "@/lib/types";
 import { formatDate, formatDateTime } from "@/lib/utils";
 import { setTripStatus, setVehicleStatus } from "./actions";
 import { SubmitButton } from "@/components/ui/client";
+import DriverPhotos from "@/components/dash/DriverPhotos";
+import { driverPhotoUrls } from "@/lib/driver-photos-server";
 import DocStatus from "@/components/dash/DocStatus";
 import { PhoneIcon, PinIcon, RouteIcon, ClockIcon } from "@/components/icons";
 
@@ -64,6 +66,7 @@ export default async function DriverHome({ params }: { params: Promise<{ locale:
     supabase.from("vehicles").select("*").eq("company_id", driver.company_id).order("plate"),
     supabase.from("documents").select("id, kind, expires_on").eq("driver_id", driver.id).order("expires_on"),
   ]);
+  const photos = await driverPhotoUrls(driver);
   const trips = (tripsData ?? []) as Trip[];
   const vehicles = (vehiclesData ?? []) as Vehicle[];
   const vOf = (id: string | null) => vehicles.find((v) => v.id === id);
@@ -116,6 +119,11 @@ export default async function DriverHome({ params }: { params: Promise<{ locale:
           ))}
         </section>
       )}
+
+      <section className="card p-4">
+        <h2 className="mb-2 font-bold">{d.photos.title}</h2>
+        <DriverPhotos driverId={driver.id} urls={photos} d={d} locale={locale} />
+      </section>
 
       {(docsData ?? []).length > 0 && (
         <section className="card p-4">
