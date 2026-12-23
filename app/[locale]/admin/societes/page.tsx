@@ -4,6 +4,7 @@ import { getDict } from "@/lib/i18n";
 import { getSession } from "@/lib/auth";
 import { formatDate, formatMAD } from "@/lib/utils";
 import { getCities, cityName } from "@/lib/cities";
+import { getDemoCompanyId } from "@/lib/demo";
 import { fetchAll } from "@/lib/fetch-all";
 import { Empty } from "@/components/ui/form";
 
@@ -16,8 +17,9 @@ export default async function AdminCompanies({ params, searchParams }: { params:
   const { status = "", q = "" } = await searchParams;
   const { supabase } = await getSession();
 
+  const demo = Boolean(await getDemoCompanyId());
   const rows = await fetchAll<Row>((from, to) => {
-    let query = supabase.from("companies").select("id, name, city_slug, phone, status, subscription_until, featured_until, created_at, vehicles(count)").order("created_at", { ascending: false }).order("id");
+    let query = supabase.from("companies").select("id, name, city_slug, phone, status, subscription_until, featured_until, created_at, vehicles(count)").eq("is_demo", demo).order("created_at", { ascending: false }).order("id");
     if (["pending", "approved", "suspended"].includes(status)) query = query.eq("status", status);
     if (q) query = query.ilike("name", `%${q}%`);
     return query.range(from, to);

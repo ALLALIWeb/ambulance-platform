@@ -27,11 +27,13 @@ export const PRIVACY: Record<Locale, S> = {
   fr: [
     { h: "Visiteurs", p: "Votre position GPS est utilisée uniquement dans votre navigateur et dans la requête de recherche, pour trier les sociétés par distance. Elle n'est pas enregistrée. Nous comptabilisons de façon anonyme les clics « Appeler » et « WhatsApp » pour fournir des statistiques aux sociétés." },
     { h: "Sociétés", p: "Les données des sociétés (coordonnées, flotte, documents, clients, factures) sont stockées pour fournir le service et ne sont accessibles qu'à la société concernée et à l'administrateur de la plateforme." },
+    { h: "Chauffeurs", p: "Les photos de la carte nationale et du permis servent uniquement à vérifier l'identité et le droit de conduire du chauffeur. Elles sont stockées dans un espace privé, accessibles au chauffeur, à sa société et à l'administrateur, et supprimées avec le compte du chauffeur." },
     { h: "Loi 09-08", p: "Conformément à la loi 09-08, vous disposez d'un droit d'accès, de rectification et d'opposition. Traitement à déclarer auprès de la CNDP. Contact : {email}." },
   ],
   ar: [
     { h: "الزوار", p: "الموقع ديالك كيتستعمل غير فالمتصفح وفطلب البحث باش نرتبو الشركات حسب المسافة، وما كيتسجلش. كنحسبو بلا ما نعرفو شكون الضغطات على «عيط» و«واتساب» باش نعطيو إحصائيات للشركات." },
     { h: "الشركات", p: "معلومات الشركات (التواصل، السيارات، الوثائق، الزبناء، الفاتورات) كتتسجل باش نقدمو الخدمة، وما كيشوفها غير الشركة المعنية ومدير المنصة." },
+    { h: "السائقين", p: "صور البطاقة الوطنية ورخصة السياقة كيتستعملو غير باش نتأكدو من الهوية ومن الحق فالسياقة. كيتخزنو فبلاصة خاصة، وكيشوفهم غير السائق والشركة ديالو والمدير، وكيتمسحو مع حساب السائق." },
     { h: "القانون 09-08", p: "طبقا للقانون 09-08، عندك الحق فالاطلاع والتصحيح والتعرض. المعالجة خاصها تتصرح عند CNDP. التواصل: {email}." },
   ],
 };

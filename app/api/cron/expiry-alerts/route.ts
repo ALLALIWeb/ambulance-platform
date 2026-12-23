@@ -47,7 +47,8 @@ export async function GET(req: NextRequest) {
 
   const { data, error } = await supabase
     .from("documents")
-    .select("id, kind, expires_on, last_alert_at, vehicles(plate), drivers(full_name), companies!inner(id, owner_id, name, phone, whatsapp, status)")
+    .select("id, kind, expires_on, last_alert_at, vehicles(plate), drivers(full_name), companies!inner(id, owner_id, name, phone, whatsapp, status, is_demo)")
+    .eq("companies.is_demo", false)
     .not("expires_on", "is", null)
     .lte("expires_on", limit)
     .or(`last_alert_at.is.null,last_alert_at.lt.${weekAgo}`)

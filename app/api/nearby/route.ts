@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { directoryView } from "@/lib/demo";
 import type { PublicCompany } from "@/lib/types";
 
 const LIMIT = 24;
@@ -24,9 +25,13 @@ export async function GET(req: NextRequest) {
   const headers = { "cache-control": "no-store" };
 
   // 1) Fonction SQL (rapide, calcul en base)
-  const { data, error } = await supabase.rpc("nearby_companies", { p_lat: lat, p_lng: lng, p_limit: LIMIT });
-  if (!error) return NextResponse.json(data ?? [], { headers });
-  console.error("[nearby] nearby_companies :", error.code, error.message, error.hint ?? "");
+  //    (jamais les sociétés de démo : en mode démo, l'admin passe directement au calcul ci-dessous)
+  const view = await directoryView();
+  if (view === "public_companies") {
+    const { data, error } = await supabase.rpc("nearby_companies", { p_lat: lat, p_lng: lng, p_limit: LIMIT });
+    if (!error) return NextResponse.json(data ?? [], { headers });
+    console.error("[nearby] nearby_companies :", error.code, error.message, error.hint ?? "");
+  }
 
   // 2) Secours : la vue publique + calcul de distance ici, pour que la recherche marche
   //    même si la fonction SQL est absente ou cassée dans la base.
@@ -34,15 +39,15 @@ export async function GET(req: NextRequest) {
   const rows: PublicCompany[] = [];
   for (;;) {
     const { data: page, error: viewError } = await supabase
-      .from("public_companies")
-      .select("id, name, slug, city_slug, address, phone, whatsapp, is_24h, services, lat, lng, featured, vehicle_count")
+      .from(view)
+      .select(view === "demo_companies" ? "*" : "id, name, slug, city_slug, address, phone, whatsapp, is_24h, services, lat, lng, featured, vehicle_count")
       .order("id")
       .range(rows.length, rows.length + PAGE_SIZE - 1);
     if (viewError) {
-      console.error("[nearby] public_companies :", viewError.code, viewError.message);
+      console.error(`[nearby] ${view} :`, viewError.code, viewError.message);
       return NextResponse.json({ error: "search failed" }, { status: 500 });
     }
-    rows.push(...((page ?? []) as PublicCompany[]));
+    rows.push(...((page ?? []) as unknown as PublicCompany[]));
     if ((page?.length ?? 0) < PAGE_SIZE) break;
   }
   // Tri sur la distance exacte (comme la fonction SQL), arrondi seulement à l'affichage.

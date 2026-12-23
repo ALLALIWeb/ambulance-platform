@@ -5,6 +5,7 @@ import { isLocale, type Locale } from "@/lib/constants";
 import { getDict, type Dict } from "@/lib/i18n";
 import { getCities, cityName } from "@/lib/cities";
 import { createClient } from "@/lib/supabase/server";
+import { directoryView } from "@/lib/demo";
 import { shareMetadata } from "@/lib/seo";
 import type { PublicCompany } from "@/lib/types";
 import { ContactButtons } from "@/components/public/CompanyCard";
@@ -16,7 +17,7 @@ export const revalidate = 300;
 
 async function getCompany(slug: string) {
   const supabase = await createClient();
-  const { data } = await supabase.from("public_companies").select("*").eq("slug", slug).maybeSingle();
+  const { data } = await supabase.from(await directoryView()).select("*").eq("slug", slug).maybeSingle();
   return data as PublicCompany | null;
 }
 
@@ -47,7 +48,7 @@ export default async function CompanyPage({ params }: P) {
 
   return (
     <div className="container-page py-10">
-      <TrackView id={c.id} />
+      {!c.is_demo && <TrackView id={c.id} />}
       <Link href={city ? `/${locale}/ville/${city.slug}` : `/${locale}`} className="text-sm text-slate-500 hover:text-slate-900">
         ← {d.company.backToList}{city ? ` · ${cityName(city, locale)}` : ""}
       </Link>

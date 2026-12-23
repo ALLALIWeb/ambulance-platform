@@ -1,5 +1,5 @@
 export type Company = {
-  id: string; owner_id: string; name: string; slug: string; city_slug: string;
+  id: string; owner_id: string | null; is_demo: boolean; name: string; slug: string; city_slug: string;
   address: string | null; lat: number; lng: number; phone: string; whatsapp: string | null; email: string | null;
   description_fr: string | null; description_ar: string | null; services: string[]; is_24h: boolean;
   ice: string | null; rc: string | null; if_number: string | null; patente: string | null; cnss: string | null;
@@ -10,12 +10,12 @@ export type Company = {
 export type PublicCompany = {
   id: string; name: string; slug: string; city_slug: string; address: string | null; phone: string;
   whatsapp: string | null; is_24h: boolean; services: string[]; lat: number; lng: number;
-  distance_km?: number; featured: boolean; vehicle_count: number;
+  distance_km?: number; is_demo?: boolean; featured: boolean; vehicle_count: number;
   email?: string | null; description_fr?: string | null; description_ar?: string | null;
 };
 export type City = { slug: string; name_fr: string; name_ar: string; lat: number; lng: number };
 export type Vehicle = { id: string; company_id: string; plate: string; brand: string | null; model: string | null; year: number | null; category: string; status: string; notes: string | null };
-export type Driver = { id: string; company_id: string; full_name: string; phone: string | null; cin: string | null; active: boolean; user_id: string | null; email: string | null };
+export type Driver = { id: string; company_id: string; full_name: string; phone: string | null; cin: string | null; active: boolean; user_id: string | null; email: string | null; cin_recto_path: string | null; cin_verso_path: string | null; permis_recto_path: string | null; permis_verso_path: string | null };
 export type DocumentRow = { id: string; company_id: string; vehicle_id: string | null; driver_id: string | null; kind: string; reference: string | null; issued_on: string | null; expires_on: string | null; file_path: string | null; notes: string | null };
 export type Client = { id: string; company_id: string; name: string; phone: string | null; email: string | null; ice: string | null; address: string | null };
 export type Trip = { id: string; company_id: string; vehicle_id: string | null; driver_id: string | null; client_id: string | null; trip_date: string; pickup: string; dropoff: string; distance_km: number | null; amount: number; status: string; notes: string | null; contact_name: string | null; contact_phone: string | null; started_at: string | null; finished_at: string | null };

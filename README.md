@@ -17,7 +17,7 @@ Annuaire géolocalisé des sociétés d'ambulance (FR / AR) + outil de gestion p
 
 ## Mise en route
 
-1. **Supabase** : créez un projet, puis dans *SQL Editor* exécutez `supabase/install_complet.sql` (base vide ; regroupe les migrations 0001 à 0005).
+1. **Supabase** : créez un projet, puis dans *SQL Editor* exécutez `supabase/install_complet.sql` (base vide ; regroupe les migrations 0001 à 0005), puis `supabase/migrations/0006_mode_demo_et_photos_chauffeur.sql`.
 2. **Variables** : copiez `.env.example` vers `.env.local` et remplissez les clés (*Project Settings → API*).
 3. **Lancer en local** :
    ```bash

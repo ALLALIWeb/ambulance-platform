@@ -6,6 +6,8 @@ import { z } from "zod";
 import { requireCompany } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { normalizePhone, phoneToLoginEmail } from "@/lib/phone-login";
+import { driverPhotoPaths } from "@/lib/driver-photos-server";
+import type { Driver } from "@/lib/types";
 import { sendPushToUsers } from "@/lib/push";
 import { getDict } from "@/lib/i18n";
 import { formatDateTime } from "@/lib/utils";
@@ -48,7 +50,9 @@ export async function deleteRow(f: FormData) {
   if (!(table in DELETABLE)) fail("table");
   const id = String(f.get("id"));
   if (table === "drivers") {
-    const { data } = await supabase.from("drivers").select("user_id").eq("id", id).eq("company_id", company.id).maybeSingle();
+    const { data } = await supabase.from("drivers").select("*").eq("id", id).eq("company_id", company.id).maybeSingle();
+    const photos = data ? Object.values(driverPhotoPaths(data as Driver)) : [];
+    if (photos.length) await supabase.storage.from("documents").remove(photos);
     if (data?.user_id) await assertDriverAccount(data.user_id);
     if (data?.user_id) await createAdminClient().auth.admin.deleteUser(data.user_id);
   }
@@ -128,6 +132,7 @@ export async function createDriverAccess(f: FormData) {
   const { supabase, company, base } = await ctx(f);
   const driverId = z.string().uuid().parse(str(f, "id"));
   const back = `${base}/chauffeurs?access=${driverId}`;
+  if (company.is_demo) redirect(`${back}&err=demo`); // pas de vrai compte pour un chauffeur fictif
   const phone = normalizePhone(str(f, "phone") ?? "");
   if (!phone) redirect(`${back}&err=phone`);
   const password = String(f.get("password") || "");

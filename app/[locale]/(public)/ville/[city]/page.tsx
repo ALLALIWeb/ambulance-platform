@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { PublicCompany } from "@/lib/types";
 import CompanyCard from "@/components/public/CompanyCard";
 import { nearestCities } from "@/lib/geo";
+import { directoryView } from "@/lib/demo";
 import { shareMetadata } from "@/lib/seo";
 
 type P = { params: Promise<{ locale: string; city: string }> };
@@ -45,8 +46,9 @@ export default async function CityPage({ params }: P) {
   if (!city) notFound();
 
   const supabase = await createClient();
+  const view = await directoryView();
   const { data } = await supabase
-    .from("public_companies")
+    .from(view)
     .select("*")
     .eq("city_slug", slug)
     .order("featured", { ascending: false })
@@ -56,7 +58,7 @@ export default async function CityPage({ params }: P) {
 
   // Aucune société dans cette ville : on montre les plus proches.
   let nearby: PublicCompany[] = [];
-  if (companies.length === 0) {
+  if (companies.length === 0 && view === "public_companies") {
     const { data: near, error } = await supabase.rpc("nearby_companies", { p_lat: city.lat, p_lng: city.lng, p_limit: 6 });
     if (error) console.error("[ville] nearby_companies :", error.message);
     nearby = (near as PublicCompany[]) ?? [];
