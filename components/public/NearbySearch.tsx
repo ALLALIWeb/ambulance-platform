@@ -5,7 +5,7 @@ import type { Locale } from "@/lib/constants";
 import type { Dict } from "@/lib/i18n";
 import { t } from "@/lib/i18n";
 import type { City, PublicCompany } from "@/lib/types";
-import { nearestCities } from "@/lib/geo";
+import { nearestCities, radiusFor, SEARCH_RADII_KM } from "@/lib/geo";
 import CompanyCard from "./CompanyCard";
 import { LocateIcon } from "../icons";
 
@@ -24,6 +24,7 @@ function getPosition(): Promise<GeolocationPosition> {
 export default function NearbySearch({ d, locale, cities = [], auto = true }: { d: Dict; locale: Locale; cities?: City[]; auto?: boolean }) {
   const [state, setState] = useState<State>("idle");
   const [results, setResults] = useState<PublicCompany[]>([]);
+  const [radius, setRadius] = useState<number | null>(SEARCH_RADII_KM[0]);
   const [nearCity, setNearCity] = useState<City | null>(null);
 
   const locate = useCallback(async () => {
@@ -43,7 +44,10 @@ export default function NearbySearch({ d, locale, cities = [], auto = true }: { 
     try {
       const r = await fetch(`/api/nearby?lat=${latitude.toFixed(5)}&lng=${longitude.toFixed(5)}`, { cache: "no-store" });
       if (!r.ok) throw new Error(String(r.status));
-      setResults(await r.json());
+      const found: PublicCompany[] = await r.json();
+      setResults(found);
+      // Rien à proximité : le rayon s'agrandit tout seul jusqu'à la première société.
+      setRadius(radiusFor(found.map((c) => c.distance_km ?? 0)));
       setState("done");
     } catch {
       setState("error");
@@ -59,6 +63,9 @@ export default function NearbySearch({ d, locale, cities = [], auto = true }: { 
   }, [auto, locate]);
 
   const busy = state === "locating" || state === "loading";
+  const distances = results.map((c) => c.distance_km ?? 0);
+  const shown = radius === null ? results : results.filter((c) => (c.distance_km ?? 0) <= radius);
+  const widened = Math.min(...distances) > SEARCH_RADII_KM[0];
   const cityLink = nearCity && (
     <Link href={`/${locale}/ville/${nearCity.slug}`} className="btn-primary mt-3 inline-flex">
       {t(d.home.seeCity, { city: locale === "ar" ? nearCity.name_ar : nearCity.name_fr })}
@@ -95,7 +102,7 @@ export default function NearbySearch({ d, locale, cities = [], auto = true }: { 
 
       {state === "done" && results.length === 0 && (
         <div className="mt-6 rounded-xl bg-slate-100 p-6 text-center text-slate-600">
-          <p>{d.home.noResults}</p>
+          <p>{d.home.noneAnywhere}</p>
           {cityLink}
         </div>
       )}
@@ -103,11 +110,25 @@ export default function NearbySearch({ d, locale, cities = [], auto = true }: { 
       {state === "done" && results.length > 0 && (
         <>
           {nearCity && <p className="mt-4 text-sm text-slate-600">{t(d.home.nearestCity, { city: locale === "ar" ? nearCity.name_ar : nearCity.name_fr })}</p>}
+          {widened && (
+            <p role="status" className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">
+              {radius === null
+                ? t(d.home.widenedAll, { min: SEARCH_RADII_KM[0] })
+                : t(d.home.widened, { min: SEARCH_RADII_KM[0], km: radius })}
+            </p>
+          )}
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {results.map((c) => (
+            {shown.map((c) => (
               <CompanyCard key={c.id} c={c} d={d} locale={locale} />
             ))}
           </div>
+          {radius !== null && shown.length < results.length && (
+            <div className="mt-4 text-center">
+              <button type="button" onClick={() => setRadius(radiusFor(distances, radius))} className="btn-outline">
+                {d.home.searchFurther}
+              </button>
+            </div>
+          )}
         </>
       )}
     </section>
