@@ -15,6 +15,18 @@ export function nearestCities(lat: number, lng: number, cities: City[], n = 1) {
     .slice(0, n);
 }
 
+/**
+ * Rayons de recherche successifs (km), puis tout le Maroc (null).
+ * On part de 25 km : c'est le rayon où les sociétés mises en avant passent en tête (voir nearby_companies).
+ */
+export const SEARCH_RADII_KM = [25, 50, 100, 200, 400] as const;
+
+/** Le plus petit rayon qui contient une société située à plus de `beyondKm`. null = tout le Maroc. */
+export function radiusFor(distances: number[], beyondKm = -1): number | null {
+  const next = Math.min(...distances.filter((km) => km > beyondKm));
+  return SEARCH_RADII_KM.find((r) => next <= r) ?? null;
+}
+
 /** Minuscules, sans accents ni ponctuation : « Kelâat M'Gouna » → « kelaat mgouna ». */
 export function normalizeName(s: string) {
   return s
