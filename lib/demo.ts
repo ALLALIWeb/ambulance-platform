@@ -27,6 +27,7 @@ export const PUBLIC_LIST_SLUGS = "demo-liste-%";
  * Lecture service-role (la RLS réserve is_demo à l'admin) : ne sélectionner que des colonnes publiques.
  * admin_notes contient « source:maps » si le numéro est réel (jamais de numéro fictif en public),
  * et se termine par « position:maps » si la position vient aussi de la fiche Maps.
+ * « note:4.9/314 » (note et nombre d'avis) et « h24 » sont les informations affichées sur la fiche Maps.
  */
 export const getUnverifiedCompanies = cache(async (filter: { city?: string; slug?: string } = {}): Promise<PublicCompany[]> => {
   let query = createAdminClient()
@@ -38,10 +39,14 @@ export const getUnverifiedCompanies = cache(async (filter: { city?: string; slug
   if (filter.slug) query = query.eq("slug", filter.slug);
   const { data, error } = await query.order("name").limit(500);
   if (error) console.error("[liste publique]", error.message);
-  return (data ?? []).map(({ admin_notes, ...c }) => ({
+  return (data ?? []).map(({ admin_notes, ...c }) => {
+    const rating = admin_notes?.match(/ note:([\d.]+)\/(\d+)/);
+    return {
     ...c, services: [], is_24h: false, featured: false, vehicle_count: 0,
     unverified: true, approx_position: !admin_notes?.endsWith("position:maps"),
-  }));
+    maps_24h: / h24\b/.test(admin_notes ?? ""), maps_rating: rating ? Number(rating[1]) : undefined, maps_reviews: rating ? Number(rating[2]) : undefined,
+    };
+  });
 });
 
 /** Toutes les fiches à montrer sur la carte d'accueil : les sociétés inscrites, sinon la liste non vérifiée. */

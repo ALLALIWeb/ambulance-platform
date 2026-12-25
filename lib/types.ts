@@ -10,7 +10,7 @@ export type Company = {
 export type PublicCompany = {
   id: string; name: string; slug: string; city_slug: string; address: string | null; phone: string;
   whatsapp: string | null; is_24h: boolean; services: string[]; lat: number; lng: number;
-  distance_km?: number; is_demo?: boolean; unverified?: boolean; approx_position?: boolean; featured: boolean; vehicle_count: number;
+  distance_km?: number; is_demo?: boolean; unverified?: boolean; approx_position?: boolean; maps_24h?: boolean; maps_rating?: number; maps_reviews?: number; featured: boolean; vehicle_count: number;
   email?: string | null; description_fr?: string | null; description_ar?: string | null;
 };
 export type City = { slug: string; name_fr: string; name_ar: string; lat: number; lng: number };
