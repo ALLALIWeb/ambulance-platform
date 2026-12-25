@@ -1,5 +1,7 @@
 import type { Locale } from "@/lib/constants";
+import { buildArticle } from "./build";
 import { casablanca } from "./casablanca";
+import { CITY_FACTS } from "./villes";
 
 /** Bloc d'article : titre, paragraphe, liste, image, tableau à deux colonnes ou sources. */
 export type Block =
@@ -17,7 +19,9 @@ export type CityArticle = {
 };
 
 /** Pages ville avec un article. Ces pages sont indexées par Google même si la liste n'est pas vérifiée. */
-const ARTICLES: Record<string, Record<Locale, CityArticle>> = { casablanca };
+const ARTICLES: Record<string, Record<Locale, CityArticle>> = {
+  casablanca,
+  ...Object.fromEntries(Object.entries(CITY_FACTS).map(([slug, facts]) => [slug, buildArticle(facts)])),
+};
 
 export const getCityArticle = (slug: string, locale: Locale): CityArticle | undefined => ARTICLES[slug]?.[locale];
-export const isArticleCity = (slug: string) => slug in ARTICLES;
