@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { Locale } from "@/lib/constants";
 import type { Dict } from "@/lib/i18n";
 import type { PublicCompany } from "@/lib/types";
-import { toWhatsAppNumber } from "@/lib/utils";
+import { mapsUrl, toWhatsAppNumber } from "@/lib/utils";
 import { ClockIcon, PhoneIcon, PinIcon, StarIcon, WhatsAppIcon, AmbulanceIcon } from "../icons";
 
 export function track(companyId: string, kind: "call" | "whatsapp" | "view") {
@@ -14,7 +14,7 @@ export function track(companyId: string, kind: "call" | "whatsapp" | "view") {
   } catch {}
 }
 
-export function ContactButtons({ c, d, size = "md" }: { c: Pick<PublicCompany, "id" | "phone" | "whatsapp" | "is_demo">; d: Dict; size?: "md" | "lg" }) {
+export function ContactButtons({ c, d, size = "md" }: { c: Pick<PublicCompany, "id" | "phone" | "whatsapp" | "is_demo" | "unverified">; d: Dict; size?: "md" | "lg" }) {
   const cls = size === "lg" ? "py-3.5 text-base" : "";
   // Fiche de démo : numéro fictif, on n'appelle jamais.
   if (c.is_demo) {
@@ -28,7 +28,7 @@ export function ContactButtons({ c, d, size = "md" }: { c: Pick<PublicCompany, "
   }
   return (
     <div className="grid grid-cols-2 gap-2">
-      <a href={`tel:${c.phone.replace(/\s/g, "")}`} onClick={() => track(c.id, "call")} className={`btn-primary ${cls}`}>
+      <a href={`tel:${c.phone.replace(/\s/g, "")}`} onClick={() => !c.unverified && track(c.id, "call")} className={`btn-primary ${cls}`}>
         <PhoneIcon className="h-4 w-4" /> {d.company.call}
       </a>
       {c.whatsapp ? (
@@ -36,7 +36,7 @@ export function ContactButtons({ c, d, size = "md" }: { c: Pick<PublicCompany, "
           href={`https://wa.me/${toWhatsAppNumber(c.whatsapp)}?text=${encodeURIComponent(d.company.whatsappMessage)}`}
           target="_blank"
           rel="noopener noreferrer"
-          onClick={() => track(c.id, "whatsapp")}
+          onClick={() => !c.unverified && track(c.id, "whatsapp")}
           className={`btn-green ${cls}`}
         >
           <WhatsAppIcon className="h-4 w-4" /> {d.company.whatsapp}
@@ -50,12 +50,13 @@ export function ContactButtons({ c, d, size = "md" }: { c: Pick<PublicCompany, "
 
 export default function CompanyCard({ c, d, locale }: { c: PublicCompany; d: Dict; locale: Locale }) {
   return (
-    <article className={`card flex flex-col gap-4 p-5 ${c.featured ? "ring-2 ring-amber-300" : ""}`}>
+    <article className={`card flex min-w-0 flex-col gap-4 p-5 ${c.featured ? "ring-2 ring-amber-300" : ""}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="truncate text-lg font-bold">{c.name}</h3>
             {c.is_demo && <span className="badge bg-slate-900 text-white">{d.demo.badge}</span>}
+            {c.unverified && <span className="badge bg-amber-100 text-amber-900">{d.unverified.badge}</span>}
             {c.featured && (
               <span className="badge bg-amber-100 text-amber-800"><StarIcon className="h-3 w-3" /> {d.company.featured}</span>
             )}
@@ -70,6 +71,7 @@ export default function CompanyCard({ c, d, locale }: { c: PublicCompany; d: Dic
           <div className="shrink-0 rounded-xl bg-slate-100 px-3 py-2 text-center">
             <div className="text-lg font-extrabold leading-none">{c.distance_km.toLocaleString(locale === "ar" ? "ar-MA" : "fr-FR")}</div>
             <div className="text-xs text-slate-500">{d.company.km}</div>
+            {c.approx_position && <div className="text-xs text-amber-800">{d.unverified.approx}</div>}
           </div>
         )}
       </div>
@@ -83,6 +85,11 @@ export default function CompanyCard({ c, d, locale }: { c: PublicCompany; d: Dic
         ))}
       </div>
       <ContactButtons c={c} d={d} />
+      {c.unverified && (
+        <a href={mapsUrl(c)} target="_blank" rel="noopener noreferrer" className="btn-outline">
+          <PinIcon className="h-4 w-4" /> Google Maps
+        </a>
+      )}
       <Link href={`/${locale}/societe/${c.slug}`} className="text-center text-sm font-medium text-slate-500 hover:text-slate-900">
         {d.company.viewProfile}
       </Link>
