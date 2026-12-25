@@ -11,6 +11,9 @@ import MapExplorer from "@/components/live/MapExplorer";
 import { nearestCities } from "@/lib/geo";
 import { directoryView, getDemoCompanyId, getUnverifiedCompanies } from "@/lib/demo";
 import { shareMetadata } from "@/lib/seo";
+import { getCityArticle } from "@/lib/articles";
+import { SITE_URL } from "@/lib/site";
+import CityArticle from "@/components/public/CityArticle";
 
 type P = { params: Promise<{ locale: string; city: string }> };
 
@@ -47,14 +50,15 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
   const { city } = await load(slug);
   if (!city) return {};
   const name = cityName(city, locale);
-  const title = t(d.city.title, { city: name });
-  const description = t(d.city.subtitle, { city: name });
+  const article = getCityArticle(slug, locale);
+  const title = article?.title ?? t(d.city.title, { city: name });
+  const description = article?.description ?? t(d.city.subtitle, { city: name });
   const { listed } = await loadCompanies(slug, city.lat, city.lng);
   return {
-    ...(listed.length > 0 && { robots: { index: false, follow: true } }),
+    ...(listed.length > 0 && !article && { robots: { index: false, follow: true } }),
     title,
     description,
-    ...shareMetadata(locale, title, description, `/${locale}/ville/${slug}`),
+    ...shareMetadata(locale, title, description, `/${locale}/ville/${slug}`, article?.image),
     alternates: { canonical: `/${locale}/ville/${slug}`, languages: { fr: `/fr/ville/${slug}`, ar: `/ar/ville/${slug}` } },
   };
 }
@@ -68,27 +72,41 @@ export default async function CityPage({ params }: P) {
 
   const { companies, nearby, listed } = await loadCompanies(slug, city.lat, city.lng);
   const demo = !!(await getDemoCompanyId());
+  const article = getCityArticle(slug, locale);
+  // Sous l'article : les sociétés inscrites de la ville d'abord, puis toute la liste relevée sur Google Maps.
+  const directory = article ? [...companies, ...(demo ? [] : await getUnverifiedCompanies({ city: slug }))] : companies;
   const name = cityName(city, locale);
   const nearCities = nearestCities(city.lat, city.lng, cities.filter((c) => c.slug !== slug), 12).map((x) => x.city);
 
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "ItemList",
-    itemListElement: companies.map((c, i) => ({
+    itemListElement: directory.map((c, i) => ({
       "@type": "ListItem",
       position: i + 1,
       item: { "@type": "EmergencyService", name: c.name, telephone: c.phone, address: c.address ?? undefined, areaServed: name },
     })),
   };
 
+  const pageUrl = `${SITE_URL}/${locale}/ville/${slug}`;
+  const articleLd = article && {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: article.title, description: article.description, image: SITE_URL + article.image, inLanguage: locale,
+    datePublished: article.updated, dateModified: article.updated, mainEntityOfPage: pageUrl,
+    author: { "@type": "Organization", name: d.meta.siteName, url: SITE_URL }, publisher: { "@type": "Organization", name: d.meta.siteName, url: SITE_URL },
+  };
+
   return (
     <>
+      {articleLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(articleLd).replace(/</g, "\\u003c") }} />}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <MapExplorer
-        d={d} locale={locale} title={t(d.city.title, { city: name })} city={city} demo={demo}
+        d={d} locale={locale} title={article?.h1 ?? t(d.city.title, { city: name })} city={city} demo={demo}
         companies={companies.length ? companies : nearby.length ? nearby : listed}
         intro={!companies.length && nearby.length ? t(d.city.nearbyIntro, { city: name }) : t(d.city.subtitle, { city: name })}
       />
+      {article && <CityArticle a={article} companies={directory} d={d} locale={locale} />}
       <div className="container-page relative z-10 bg-slate-50 py-10">
       <h2 className="text-lg font-bold">{d.city.nearCities}</h2>
       <div className="mt-3 flex flex-wrap gap-2">

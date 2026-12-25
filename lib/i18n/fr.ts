@@ -412,6 +412,10 @@ const fr = {
     create: "Créer",
     error: "L'opération n'a pas abouti. Réessayez.",
   },
+  article: {
+    toc: "Sommaire", updated: "Mis à jour le {date}", sources: "Sources :", phone: "Téléphone", address: "Adresse", hours: "Horaires",
+    maps24: "Ouvert 24h/24 (selon Google Maps)", rating: "Note Google", ratingValue: "{r} ({n} avis)",
+  },
   unverified: {
     badge: "Non vérifié",
     title: "Informations non vérifiées",

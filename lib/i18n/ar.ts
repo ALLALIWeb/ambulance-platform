@@ -413,6 +413,10 @@ const ar: Dict = {
     create: "صاوب",
     error: "العملية ما كملاتش. عاود.",
   },
+  article: {
+    toc: "المحتوى", updated: "آخر تحديث: {date}", sources: "المصادر:", phone: "الهاتف", address: "العنوان", hours: "أوقات العمل",
+    maps24: "مفتوح 24 ساعة (حسب Google Maps)", rating: "تقييم Google", ratingValue: "{r} ({n} رأي)",
+  },
   unverified: {
     badge: "ما متأكدش",
     title: "معلومات ما متأكدينش منها",
