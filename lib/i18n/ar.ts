@@ -416,6 +416,8 @@ const ar: Dict = {
   article: {
     toc: "المحتوى", updated: "آخر تحديث: {date}", sources: "المصادر:", phone: "الهاتف", address: "العنوان", hours: "أوقات العمل",
     maps24: "مفتوح 24 ساعة (حسب Google Maps)", rating: "تقييم Google", ratingValue: "{r} ({n} رأي)",
+    short: "باختصار", shortAnswer: "في حالة خطيرة في {city}، اتصل بـ 15 (الوقاية المدنية) أو 141 (SAMU).",
+    shortList: "للنقل المبرمج، تجد في هذه الصفحة هاتف وعنوان شركات الإسعاف في {city} (العدد: {n}). الشركات التي عليها علامة «ما متأكدش» مأخوذة من Google Maps.",
   },
   unverified: {
     badge: "ما متأكدش",

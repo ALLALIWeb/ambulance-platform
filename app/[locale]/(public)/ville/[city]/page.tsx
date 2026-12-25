@@ -13,6 +13,7 @@ import { directoryView, getDemoCompanyId, getUnverifiedCompanies } from "@/lib/d
 import { shareMetadata } from "@/lib/seo";
 import { getCityArticle } from "@/lib/articles";
 import { SITE_URL } from "@/lib/site";
+import { mapsUrl } from "@/lib/utils";
 import CityArticle from "@/components/public/CityArticle";
 
 type P = { params: Promise<{ locale: string; city: string }> };
@@ -81,10 +82,15 @@ export default async function CityPage({ params }: P) {
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "ItemList",
+    name: article?.listTitle ?? t(d.city.title, { city: name }),
+    numberOfItems: directory.length,
     itemListElement: directory.map((c, i) => ({
       "@type": "ListItem",
       position: i + 1,
-      item: { "@type": "EmergencyService", name: c.name, telephone: c.phone, address: c.address ?? undefined, areaServed: name },
+      item: {
+        "@type": "LocalBusiness", name: c.name, telephone: c.phone, areaServed: name, hasMap: mapsUrl(c),
+        address: { "@type": "PostalAddress", streetAddress: c.address ?? undefined, addressLocality: name, addressCountry: "MA" },
+      },
     })),
   };
 
@@ -97,16 +103,31 @@ export default async function CityPage({ params }: P) {
     author: { "@type": "Organization", name: d.meta.siteName, url: SITE_URL }, publisher: { "@type": "Organization", name: d.meta.siteName, url: SITE_URL },
   };
 
+  const faqLd = article && {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    inLanguage: locale,
+    mainEntity: article.faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+  };
+  const crumbsLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: d.meta.siteName, item: `${SITE_URL}/${locale}` },
+      { "@type": "ListItem", position: 2, name: article?.h1 ?? t(d.city.title, { city: name }), item: pageUrl },
+    ],
+  };
+
   return (
     <>
       {articleLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(articleLd).replace(/</g, "\\u003c") }} />}
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      {[jsonLd, faqLd, crumbsLd].map((x, i) => x && <script key={i} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(x).replace(/</g, "\\u003c") }} />)}
       <MapExplorer
         d={d} locale={locale} title={article?.h1 ?? t(d.city.title, { city: name })} city={city} demo={demo}
         companies={companies.length ? companies : nearby.length ? nearby : listed}
         intro={!companies.length && nearby.length ? t(d.city.nearbyIntro, { city: name }) : t(d.city.subtitle, { city: name })}
       />
-      {article && <CityArticle a={article} companies={directory} d={d} locale={locale} />}
+      {article && <CityArticle a={article} companies={directory} city={name} d={d} locale={locale} />}
       <div className="container-page relative z-10 bg-slate-50 py-10">
       <h2 className="text-lg font-bold">{d.city.nearCities}</h2>
       <div className="mt-3 flex flex-wrap gap-2">

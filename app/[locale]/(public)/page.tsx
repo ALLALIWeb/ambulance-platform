@@ -6,6 +6,7 @@ import { getCities } from "@/lib/cities";
 import { MAJOR_CITY_SLUGS } from "@/lib/cities-data";
 import CityPicker from "@/components/public/CityPicker";
 import MapExplorer from "@/components/live/MapExplorer";
+import { SITE_URL } from "@/lib/site";
 import { LocateIcon, PhoneIcon, ShieldIcon, BuildingIcon } from "@/components/icons";
 
 export default async function Home({ params }: { params: Promise<{ locale: string }> }) {
@@ -14,8 +15,17 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
   const d = getDict(locale);
   const [cities, demoId, companies] = await Promise.all([getCities(), getDemoCompanyId(), getDirectory()]);
 
+  const siteLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      { "@type": "Organization", "@id": `${SITE_URL}/#organisation`, name: d.meta.siteName, url: SITE_URL, logo: `${SITE_URL}/icons/icon-512.png`, areaServed: { "@type": "Country", name: "Maroc" } },
+      { "@type": "WebSite", name: d.meta.siteName, url: SITE_URL, inLanguage: ["fr", "ar"], publisher: { "@id": `${SITE_URL}/#organisation` } },
+    ],
+  };
+
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(siteLd).replace(/</g, "\\u003c") }} />
       <MapExplorer d={d} locale={locale} title={d.home.heroTitle} cities={cities} companies={companies} demo={!!demoId} />
 
       <div className="container-page relative z-10 space-y-14 bg-slate-50 py-12">

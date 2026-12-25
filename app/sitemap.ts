@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { createClient } from "@supabase/supabase-js";
 import { DEFAULT_CITIES } from "@/lib/cities-data";
 import { SITE_URL } from "@/lib/site";
+import { getCityArticle } from "@/lib/articles";
 
 export const revalidate = 3600;
 
@@ -23,6 +24,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
   return paths.flatMap((p) => (["fr", "ar"] as const).map((l) => ({
     url: `${SITE_URL}/${l}${p}`,
+    lastModified: getCityArticle(p.replace("/ville/", ""), l)?.updated,
     changeFrequency: "daily" as const,
     priority: p === "" ? 1 : p.startsWith("/ville") ? 0.8 : p.startsWith("/societe") ? 0.6 : 0.3,
   })));

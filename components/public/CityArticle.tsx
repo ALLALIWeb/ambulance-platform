@@ -65,7 +65,7 @@ function CompanyDetails({ c, d, locale }: { c: PublicCompany; d: Dict; locale: L
   );
 }
 
-export default function CityArticle({ a, companies, d, locale }: { a: Article; companies: PublicCompany[]; d: Dict; locale: Locale }) {
+export default function CityArticle({ a, companies, city, d, locale }: { a: Article; companies: PublicCompany[]; city: string; d: Dict; locale: Locale }) {
   const firstImage = a.blocks.findIndex((b) => "img" in b);
   const headings = a.blocks.filter((b): b is Extract<Block, { h: string }> => "h" in b);
   return (
@@ -73,6 +73,11 @@ export default function CityArticle({ a, companies, d, locale }: { a: Article; c
       <div className="mx-auto max-w-3xl space-y-4 px-4 pt-10 text-base leading-relaxed text-slate-800">
         <h2 className="text-2xl font-extrabold leading-tight sm:text-3xl">{a.heading}</h2>
         <p className="text-sm text-slate-600">{t(d.article.updated, { date: new Date(a.updated).toLocaleDateString(locale === "ar" ? "ar-MA" : "fr-FR", { dateStyle: "long", timeZone: "UTC" }) })}</p>
+        {/* Réponse courte et complète, facile à citer par les moteurs de recherche et les assistants IA. */}
+        <p className="rounded-2xl border border-brand-200 bg-brand-50 p-4">
+          <strong>{d.article.short}</strong><br />
+          {t(d.article.shortAnswer, { city })}{companies.length > 0 && <> {t(d.article.shortList, { city, n: companies.length })}</>}
+        </p>
         <nav aria-label={d.article.toc} className="rounded-2xl bg-slate-50 p-4 text-sm">
           <strong>{d.article.toc}</strong>
           <ul className="mt-1">
