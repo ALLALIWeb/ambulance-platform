@@ -1,4 +1,4 @@
-import { isLocale, LIVE_TRIP_NOTE, VEHICLE_STATUSES } from "@/lib/constants";
+import { isLocale, VEHICLE_STATUSES } from "@/lib/constants";
 import { getDict, type Dict } from "@/lib/i18n";
 import { requireDriver } from "@/lib/auth";
 import type { Trip, Vehicle } from "@/lib/types";
@@ -72,8 +72,8 @@ export default async function DriverHome({ params }: { params: Promise<{ locale:
   const vehicles = (vehiclesData ?? []) as Vehicle[];
   const vOf = (id: string | null) => vehicles.find((v) => v.id === id);
   // Les courses venues d'une demande en direct sont pilotées par <DriverLive>.
-  const live = trips.some((t) => t.status === "in_progress" && t.notes === LIVE_TRIP_NOTE);
-  const current = trips.filter((t) => t.status === "in_progress" && t.notes !== LIVE_TRIP_NOTE);
+  const live = trips.some((t) => t.status === "in_progress" && t.is_live);
+  const current = trips.filter((t) => t.status === "in_progress" && !t.is_live);
   const upcoming = trips.filter((t) => t.status === "planned");
   const done = trips.filter((t) => t.status === "done" && new Date(t.finished_at ?? t.trip_date) >= startOfDay);
   const myVehicle = vOf(current[0]?.vehicle_id ?? upcoming[0]?.vehicle_id ?? null);

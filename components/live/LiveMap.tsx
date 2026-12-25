@@ -57,6 +57,14 @@ export default function LiveMap({ me, meLabel, ambulances = [], onPick, onMoveMe
       if (!mine.current) {
         mine.current = l.marker([me.lat, me.lng], { icon: draggable ? icon(PIN, 40) : icon(DOT, 20), draggable, title: meLabel, alt: meLabel, zIndexOffset: draggable ? 500 : 0 }).addTo(m);
         mine.current.on("dragend", () => { const p = mine.current!.getLatLng(); cb.current.onMoveMe?.({ lat: p.lat, lng: p.lng }); });
+        // Au clavier : flèches = environ 10 m.
+        if (draggable) mine.current.getElement()?.addEventListener("keydown", (e) => {
+          const step = ({ ArrowUp: [1, 0], ArrowDown: [-1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] } as Record<string, number[]>)[e.key];
+          if (!step) return;
+          e.preventDefault(); e.stopPropagation();
+          const p = mine.current!.getLatLng();
+          cb.current.onMoveMe?.({ lat: p.lat + step[0] * 0.0001, lng: p.lng + step[1] * 0.0001 });
+        });
       } else mine.current.setLatLng([me.lat, me.lng]);
     }
     const seen = new Set<string>();
@@ -73,7 +81,7 @@ export default function LiveMap({ me, meLabel, ambulances = [], onPick, onMoveMe
     for (const [id, mk] of markers.current) if (!seen.has(id)) { mk.remove(); markers.current.delete(id); }
 
     // On ne recadre que si l'ensemble des repères change, ou si l'ambulance suivie sort du cadre : la carte ne saute pas sous le doigt.
-    const lost = ambulances.length === 1 && me && !draggable && !m.getBounds().pad(-0.15).contains([ambulances[0].lat, ambulances[0].lng]);
+    const lost = draggable && me ? !m.getBounds().contains([me.lat, me.lng]) : ambulances.length === 1 && me && !draggable && !m.getBounds().pad(-0.15).contains([ambulances[0].lat, ambulances[0].lng]);
     const key = `${me ? "me" : ""}|${[...seen].sort().join()}`;
     if ((key !== fitted.current || lost) && (me || ambulances.length)) {
       fitted.current = key;

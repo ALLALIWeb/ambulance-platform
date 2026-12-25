@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getDemoCompanyId } from "@/lib/demo";
 import { sendPushToUsers } from "@/lib/push";
@@ -42,8 +42,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: known ?? "failed" }, { status: known === "too_many" ? 429 : known ? 409 : 500 });
   }
   const ride = data as { token: string; driver_user: string | null };
-  if (ride.driver_user) {
-    await sendPushToUsers([ride.driver_user], { title: "Nouvelle demande · طلب جديد", body: "Répondez dans les 90 secondes. جاوب قبل 90 ثانية.", url: "/fr/chauffeur" });
+  // Après la réponse : une notification lente ne doit pas retarder le lien de suivi du client.
+  const driver = ride.driver_user;
+  if (driver) {
+    after(() => sendPushToUsers([driver], { title: "Nouvelle demande · طلب جديد", body: "Répondez dans les 90 secondes. جاوب قبل 90 ثانية.", url: "/fr/chauffeur" }));
   }
   return NextResponse.json({ token: ride.token }, { headers: { "cache-control": "no-store" } });
 }

@@ -36,8 +36,12 @@ create table if not exists public.ride_requests (
 -- La garantie « une ambulance = une seule demande à la fois », même si deux clients cliquent ensemble.
 create unique index if not exists ride_one_per_vehicle on public.ride_requests(vehicle_id) where status in ('pending', 'accepted', 'onboard');
 create unique index if not exists ride_one_per_phone on public.ride_requests(customer_phone) where status in ('pending', 'accepted', 'onboard');
+create unique index if not exists ride_one_per_driver on public.ride_requests(driver_id) where status in ('pending', 'accepted', 'onboard');
 create index if not exists ride_company_idx on public.ride_requests(company_id, created_at desc);
 create index if not exists ride_ip_idx on public.ride_requests(ip_hash, created_at desc);
+
+-- Course créée par une demande en direct (marque fixée par la base, non modifiable).
+alter table public.trips add column if not exists is_live boolean not null default false;
 
 -- 3) Avis : un seul par demande, uniquement après une prise en charge terminée.
 create table if not exists public.reviews (
@@ -112,9 +116,10 @@ returns table (vehicle_id uuid, company_id uuid, company_name text, company_slug
   lat double precision, lng double precision, distance_km double precision, rating numeric, review_count bigint)
 language sql stable security definer set search_path = public as $$
   select f.vehicle_id, c.id, c.name, c.slug, f.category,
-    round(f.lat::numeric, 3)::double precision, round(f.lng::numeric, 3)::double precision,
-    round(public.km_between(p_lat, p_lng, f.lat, f.lng)::numeric, 1)::double precision, s.rating, s.n
-  from public.free_ambulances(p_demo and public.is_admin()) f
+    f.lat, f.lng, round(public.km_between(p_lat, p_lng, f.lat, f.lng)::numeric, 1)::double precision, s.rating, s.n
+  -- Tout (position, distance, filtre, tri) part de la position arrondie : la position exacte ne peut pas être déduite.
+  from (select a.vehicle_id, a.company_id, a.category, round(a.lat::numeric, 3)::double precision as lat,
+      round(a.lng::numeric, 3)::double precision as lng from public.free_ambulances(p_demo and public.is_admin()) a) f
   join public.companies c on c.id = f.company_id
   left join lateral (select round(avg(r.rating), 1) as rating, count(*) as n from public.reviews r where r.company_id = c.id) s on true
   where public.km_between(p_lat, p_lng, f.lat, f.lng) <= 100
@@ -130,8 +135,11 @@ language plpgsql security definer set search_path = public as $$
 #variable_conflict use_column
 declare f record; new_token uuid;
 begin
+  -- Une seule création à la fois par IP puis par téléphone : la limite horaire ne peut pas être contournée en parallèle.
+  perform pg_advisory_xact_lock(hashtextextended('ride-ip:' || coalesce(p_ip, ''), 0));
+  perform pg_advisory_xact_lock(hashtextextended('ride-tel:' || p_phone, 0));
   update public.ride_requests set status = 'expired', finished_at = now()
-    where status = 'pending' and expires_at <= now();
+    where id in (select r.id from public.ride_requests r where r.status = 'pending' and r.expires_at <= now() for update skip locked);
   if not p_demo and (select count(*) from public.ride_requests r
       where r.created_at > now() - interval '1 hour' and (r.ip_hash = p_ip or r.customer_phone = p_phone)) >= 5 then
     raise exception 'too_many';
@@ -175,6 +183,17 @@ language sql stable security definer set search_path = public as $$
   where r.token = p_token;
 $$;
 
+-- Ordre de verrouillage unique (course puis demande), le même que lorsque la société clôture la course.
+create or replace function public.lock_ride(p_ride uuid)
+returns public.ride_requests language plpgsql security definer set search_path = public as $$
+declare r public.ride_requests;
+begin
+  perform 1 from public.trips t where t.id = (select q.trip_id from public.ride_requests q where q.id = p_ride) for no key update;
+  select * into r from public.ride_requests where id = p_ride for update;
+  return r;
+end $$;
+revoke all on function public.lock_ride(uuid) from public, anon, authenticated;
+
 -- Fin d'une demande : libère l'ambulance et met la course à jour.
 create or replace function public.close_ride(p_ride uuid, p_status text)
 returns void language plpgsql security definer set search_path = public as $$
@@ -193,11 +212,11 @@ revoke all on function public.close_ride(uuid, text) from public, anon, authenti
 
 create or replace function public.cancel_ride(p_token uuid)
 returns boolean language plpgsql security definer set search_path = public as $$
-declare rid uuid;
+declare r public.ride_requests;
 begin
-  select id into rid from public.ride_requests where token = p_token and status in ('pending', 'accepted') for update;
-  if rid is null then return false; end if;
-  perform public.close_ride(rid, 'cancelled');
+  r := public.lock_ride((select q.id from public.ride_requests q where q.token = p_token));
+  if r.id is null or r.status not in ('pending', 'accepted') then return false; end if;
+  perform public.close_ride(r.id, 'cancelled');
   return true;
 end $$;
 
@@ -233,9 +252,15 @@ begin
   me := public.acting_driver(p_demo_driver);
   if me.id is null then raise exception 'forbidden'; end if;
   -- Pendant une demande, l'ambulance ne peut pas être changée.
-  select r.vehicle_id into veh from public.ride_requests r where r.driver_id = me.id and r.status in ('accepted', 'onboard') limit 1;
+  select r.vehicle_id into veh from public.ride_requests r where r.driver_id = me.id
+    and (r.status in ('accepted', 'onboard') or (r.status = 'pending' and r.expires_at > now())) limit 1;
   veh := coalesce(veh, p_vehicle);
-  if not exists (select 1 from public.vehicles v where v.id = veh and v.company_id = me.company_id) then raise exception 'forbidden'; end if;
+  -- Le verrou met en file deux chauffeurs qui prennent la même ambulance en même temps.
+  perform 1 from public.vehicles v where v.id = veh and v.company_id = me.company_id for no key update;
+  if not found then raise exception 'forbidden'; end if;
+  if exists (select 1 from public.ride_requests r where r.vehicle_id = veh and r.driver_id <> me.id and r.status in ('accepted', 'onboard')) then
+    raise exception 'vehicle_in_use';
+  end if;
   -- Sans GPS (p_lat null), le chauffeur voit et termine quand même sa demande, mais n'apparaît pas sur la carte.
   if p_lat is not null and p_lng is not null then
     if exists (select 1 from public.vehicle_live l where l.vehicle_id = veh and l.driver_id <> me.id and l.updated_at > now() - interval '2 minutes') then
@@ -269,13 +294,13 @@ returns boolean language plpgsql security definer set search_path = public as $$
 declare me public.drivers; r public.ride_requests; tid uuid;
 begin
   me := public.acting_driver(p_demo_driver);
-  select * into r from public.ride_requests where id = p_ride for update;
+  r := public.lock_ride(p_ride);
   if me.id is null or r.id is null or r.driver_id is distinct from me.id then raise exception 'forbidden'; end if;
   if p_action = 'accept' then
     if r.status <> 'pending' or r.expires_at <= now() then return false; end if;
-    insert into public.trips (company_id, vehicle_id, driver_id, pickup, dropoff, status, contact_name, contact_phone, started_at, notes)
+    insert into public.trips (company_id, vehicle_id, driver_id, pickup, dropoff, status, contact_name, contact_phone, started_at, is_live)
       values (r.company_id, r.vehicle_id, r.driver_id, round(r.pickup_lat::numeric, 5) || ',' || round(r.pickup_lng::numeric, 5),
-        coalesce(r.dropoff, '—'), 'in_progress', r.customer_name, r.customer_phone, now(), 'ambulances.ma')
+        coalesce(r.dropoff, '—'), 'in_progress', r.customer_name, r.customer_phone, now(), true)
       returning id into tid;
     update public.ride_requests set status = 'accepted', accepted_at = now(), trip_id = tid where id = r.id;
     update public.vehicles set status = 'busy' where id = r.vehicle_id;
@@ -311,6 +336,29 @@ drop trigger if exists trips_sync_ride on public.trips;
 create trigger trips_sync_ride after update of status on public.trips for each row execute function public.sync_ride_from_trip();
 drop trigger if exists trips_sync_ride_delete on public.trips;
 create trigger trips_sync_ride_delete before delete on public.trips for each row execute function public.sync_ride_from_trip();
+
+-- Une demande en direct en cours garde son ambulance et son chauffeur : le client suit cette ambulance-là.
+create or replace function public.protect_live_trip()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    if current_setting('request.jwt.claims', true)::json->>'role' in ('anon', 'authenticated') and not exists (
+      select 1 from public.ride_requests r where r.driver_id = new.driver_id and r.vehicle_id = new.vehicle_id and r.status = 'pending' and r.expires_at > now()) then
+      new.is_live := false;
+    end if;
+    return new;
+  end if;
+  new.is_live := old.is_live;
+  if old.is_live and exists (select 1 from public.ride_requests r where r.trip_id = old.id and r.status in ('accepted', 'onboard')) then
+    -- Seule exception : l'ambulance ou le chauffeur vient d'être supprimé (la base met alors null).
+    if exists (select 1 from public.vehicles v where v.id = old.vehicle_id) then new.vehicle_id := old.vehicle_id; end if;
+    if exists (select 1 from public.drivers d where d.id = old.driver_id) then new.driver_id := old.driver_id; end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists trips_protect_live on public.trips;
+create trigger trips_protect_live before insert or update on public.trips for each row execute function public.protect_live_trip();
+revoke all on function public.protect_live_trip() from public, anon, authenticated;
 
 -- Droits d'exécution
 revoke all on function public.create_ride(uuid, text, text, double precision, double precision, text, text, boolean) from public, anon, authenticated;

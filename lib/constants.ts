@@ -48,6 +48,3 @@ export const FEATURED_PRICE = 500;
 export function planForFleet(count: number) {
   return PLANS.find((p) => count >= p.min && count <= p.max) ?? PLANS[PLANS.length - 1];
 }
-
-/** Note posée par la base (0007) sur les courses créées par une demande en direct. */
-export const LIVE_TRIP_NOTE = "ambulances.ma";

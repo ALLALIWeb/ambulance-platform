@@ -58,7 +58,7 @@ const fr = {
     you: "Vous",
     ambulance: "Ambulance",
     formTitle: "Où venir vous chercher ?",
-    movePin: "Déplacez le repère rouge si votre position n'est pas exacte.",
+    movePin: "Déplacez le repère rouge (ou utilisez les flèches du clavier) si votre position n'est pas exacte.",
     phone: "Votre téléphone",
     name: "Votre nom (facultatif)",
     dropoff: "Destination (facultatif)",

@@ -43,6 +43,8 @@ export async function GET(req: NextRequest) {
   }
   const supabase = createAdminClient();
 
+  await supabase.from("ride_requests").update({ status: "expired", finished_at: new Date().toISOString() })
+    .eq("status", "pending").lt("expires_at", new Date().toISOString());
   // Demandes d'ambulance de plus de 30 jours : on efface ce qui identifie le client.
   const { error: purgeError } = await supabase.from("ride_requests")
     .update({ customer_name: null, customer_phone: "", pickup_lat: 0, pickup_lng: 0, dropoff: null, ip_hash: null })
