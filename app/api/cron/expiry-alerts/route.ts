@@ -42,6 +42,13 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   const supabase = createAdminClient();
+
+  // Demandes d'ambulance de plus de 30 jours : on efface ce qui identifie le client.
+  const { error: purgeError } = await supabase.from("ride_requests")
+    .update({ customer_name: null, customer_phone: "", pickup_lat: 0, pickup_lng: 0, dropoff: null, ip_hash: null })
+    .lt("created_at", new Date(Date.now() - 30 * 86_400_000).toISOString()).neq("customer_phone", "")
+    .not("status", "in", "(pending,accepted,onboard)");
+  if (purgeError) console.error("[demandes] anonymisation :", purgeError.message);
   const limit = new Date(Date.now() + ALERT_DAYS * 86_400_000).toISOString().slice(0, 10);
   const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
 

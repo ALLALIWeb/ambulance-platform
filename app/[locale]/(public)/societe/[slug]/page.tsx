@@ -46,6 +46,8 @@ export default async function CompanyPage({ params }: P) {
   const d = getDict(locale);
   const c = await getCompany(slug);
   if (!c) notFound();
+  const { data: rated } = c.unverified || c.is_demo ? { data: null } : await (await createClient()).rpc("company_rating", { p_company: c.id }).maybeSingle();
+  const rating = rated as { rating: number | null; review_count: number } | null;
   const city = (await getCities()).find((x) => x.slug === c.city_slug);
   const description = locale === "ar" ? c.description_ar || c.description_fr : c.description_fr || c.description_ar;
   const bbox = `${c.lng - 0.01},${c.lat - 0.006},${c.lng + 0.01},${c.lat + 0.006}`;
@@ -67,6 +69,7 @@ export default async function CompanyPage({ params }: P) {
             </div>
             <div className="mt-3 flex flex-wrap gap-2 text-sm">
               {c.is_24h && <span className="badge bg-emerald-50 text-emerald-700"><ClockIcon className="h-3.5 w-3.5" /> {d.company.open24}</span>}
+              {!!rating?.review_count && <span className="badge bg-amber-50 text-amber-900"><StarIcon className="h-3.5 w-3.5" /> {rating.rating} · {rating.review_count} {d.live.reviews}</span>}
               {c.vehicle_count > 0 && <span className="badge bg-slate-100 text-slate-700"><AmbulanceIcon className="h-3.5 w-3.5" /> {c.vehicle_count} {d.company.vehicles}</span>}
             </div>
             {description && (

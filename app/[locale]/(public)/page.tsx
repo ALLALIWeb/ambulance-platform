@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { isLocale, type Locale } from "@/lib/constants";
 import { getDict } from "@/lib/i18n";
+import { getDemoCompanyId } from "@/lib/demo";
 import { getCities } from "@/lib/cities";
 import { MAJOR_CITY_SLUGS } from "@/lib/cities-data";
 import CityPicker from "@/components/public/CityPicker";
@@ -11,7 +12,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
   const { locale: l } = await params;
   const locale: Locale = isLocale(l) ? l : "fr";
   const d = getDict(locale);
-  const cities = await getCities();
+  const [cities, demoId] = await Promise.all([getCities(), getDemoCompanyId()]);
 
   return (
     <>
@@ -24,7 +25,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
 
       <div className="container-page -mt-6 space-y-14">
         <div className="card p-5 sm:p-8">
-          <NearbySearch d={d} locale={locale} cities={cities} />
+          <NearbySearch d={d} locale={locale} cities={cities} demo={!!demoId} />
         </div>
 
         <section id="villes" className="scroll-mt-20">
