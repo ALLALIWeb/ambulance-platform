@@ -22,17 +22,13 @@ export type CityFacts = {
 };
 
 const UPDATED = "2026-12-25";
-const PRICE_SOURCE = { label: "Plafonds à Casablanca : L'Observateur, mars 2026", url: "https://lobservateur.info/article/117690/maroc/socieacuteteacute/transport-sanitaire-casablanca-fait-le-menage" };
 const NUMBERS_SOURCE = { label: "Numéros d'urgence : Ambassade de France au Maroc", url: "https://ma.diplomatie.gouv.fr/fr/urgence" };
 
 /** « de Rabat », « d'Agadir » */
 const de = (name: string) => (/^[AEIOUÉ]/.test(name) ? `d'${name}` : `de ${name}`);
-const range = (km: number) => [7, 9].map((r) => Math.round((km * r) / 10) * 10);
 
 function french(c: CityFacts): CityArticle {
   const n = c.name.fr;
-  const far = c.trips[0];
-  const [low, high] = range(far.km);
   const blocks: Block[] = [
     { p: c.intro.fr },
     { img: c.image, alt: c.imageAlt.fr },
@@ -49,17 +45,14 @@ function french(c: CityFacts): CityArticle {
     { id: "trajets", h: `Ambulance au départ ${de(n)} vers une autre ville` },
     { p: c.tripNote.fr },
     { table: { head: ["Trajet", "Distance"], rows: c.trips.map((x) => [`${n} – ${x.to.fr}`, `environ ${x.km} km`]) } },
-    { id: "prix", h: `Prix d'une ambulance à ${n}` },
-    { p: `Nous n'avons pas trouvé de tarif officiel publié pour ${n}. Le seul repère récent vient de Casablanca, où un cahier des charges présenté en mars 2026 prévoit au plus 500 DH du domicile à l'hôpital, 400 DH entre deux établissements et 7 à 9 DH par kilomètre hors de la ville.` },
-    { p: `Avec ce repère, un trajet ${n} – ${far.to.fr} (environ ${far.km} km) reviendrait à ${low.toLocaleString("fr-FR")} à ${high.toLocaleString("fr-FR")} DH, sans compter le matériel, l'équipe médicale ou un retour. C'est une estimation, pas un tarif : demandez le prix total et un reçu avant le départ.` },
-    { sources: [...c.sources, NUMBERS_SOURCE, PRICE_SOURCE] },
+    { sources: [...c.sources, NUMBERS_SOURCE] },
     { id: "appel", h: "Que dire au téléphone, et que faire en attendant ?" },
     { img: "/images/appeler-ambulance.webp", alt: "Illustration d'un téléphone qui appelle une ambulance avec la position sur une carte" },
     { ol: ["Donnez l'adresse, l'étage et un repère connu.", "Dites ce qui se passe, l'âge du malade et s'il est conscient.", "Demandez quand l'ambulance peut arriver, qui est à bord et le prix total.", "Préparez la carte nationale, les ordonnances et les médicaments.", "Après un accident, ne déplacez pas le blessé, sauf danger immédiat. Ne lui donnez ni à boire, ni à manger."] },
   ];
   return {
-    h1: `Ambulance ${n}`, title: `Ambulance ${n} : numéros, hôpitaux et prix`,
-    description: `Ambulance à ${n} : numéros d'urgence 15 et 141, sociétés privées avec téléphone et adresse, hôpitaux, quartiers et prix à prévoir.`,
+    h1: `Ambulance ${n}`, title: `Ambulance ${n} : numéros, hôpitaux et sociétés`,
+    description: `Ambulance à ${n} : numéros d'urgence 15 et 141, sociétés privées avec téléphone et adresse, hôpitaux, quartiers et distances.`,
     image: c.image, updated: UPDATED, heading: `Trouver une ambulance à ${n} : le guide`, blocks,
     faqTitle: "Questions fréquentes",
     faq: [
@@ -73,8 +66,6 @@ function french(c: CityFacts): CityArticle {
 
 function arabic(c: CityFacts): CityArticle {
   const n = c.name.ar;
-  const far = c.trips[0];
-  const [low, high] = range(far.km);
   const blocks: Block[] = [
     { p: c.intro.ar },
     { img: c.image, alt: c.imageAlt.ar },
@@ -91,17 +82,14 @@ function arabic(c: CityFacts): CityArticle {
     { id: "trajets", h: `سيارة إسعاف من ${n} إلى مدينة أخرى` },
     { p: c.tripNote.ar },
     { table: { head: ["المسار", "المسافة"], rows: c.trips.map((x) => [`${n} – ${x.to.ar}`, `حوالي ${x.km} كلم`]) } },
-    { id: "prix", h: `ثمن سيارة الإسعاف في ${n}` },
-    { p: `لم نجد تعريفة رسمية منشورة خاصة بمدينة ${n}. المرجع الوحيد الحديث يأتي من الدار البيضاء، حيث يقترح دفتر تحملات قدم في مارس 2026 سقفا قدره 500 درهم من المنزل إلى المستشفى، و400 درهم بين مؤسستين، ومن 7 إلى 9 دراهم للكيلومتر خارج المدينة.` },
-    { p: `بهذا المرجع يكون ثمن مسار ${n} – ${far.to.ar} (حوالي ${far.km} كلم) بين ${low} و${high} درهم، دون احتساب الأجهزة أو الطاقم الطبي أو الرجوع. هذا تقدير وليس تعريفة، فاطلب الثمن الكامل ووصلا قبل الانطلاق.` },
-    { sources: [...c.sources, NUMBERS_SOURCE, PRICE_SOURCE] },
+    { sources: [...c.sources, NUMBERS_SOURCE] },
     { id: "appel", h: "ماذا تقول في الهاتف وماذا تفعل في الانتظار؟" },
     { img: "/images/appeler-ambulance.webp", alt: "رسم لهاتف يتصل بسيارة إسعاف مع الموقع على الخريطة" },
     { ol: ["أعط العنوان والطابق ومكانا معروفا قريبا.", "قل ماذا حدث وكم عمر المريض وهل هو واع.", "اسأل متى تصل السيارة ومن يرافق المريض وكم الثمن الكامل.", "حضر البطاقة الوطنية والوصفات الطبية والأدوية.", "بعد الحادثة لا تحرك المصاب إلا إذا كان هناك خطر مباشر، ولا تعطه أكلا ولا شرابا."] },
   ];
   return {
-    h1: `سيارة إسعاف ${n}`, title: `سيارة إسعاف ${n}: الأرقام والمستشفيات والأثمنة`,
-    description: `سيارة إسعاف في ${n}: أرقام الطوارئ 15 و141، شركات خاصة بالهاتف والعنوان، المستشفيات والأحياء والثمن المتوقع.`,
+    h1: `سيارة إسعاف ${n}`, title: `سيارة إسعاف ${n}: الأرقام والمستشفيات والشركات`,
+    description: `سيارة إسعاف في ${n}: أرقام الطوارئ 15 و141، شركات خاصة بالهاتف والعنوان، المستشفيات والأحياء والمسافات.`,
     image: c.image, updated: UPDATED, heading: `كيف تجد سيارة إسعاف في ${n}`, blocks,
     faqTitle: "أسئلة متكررة",
     faq: [
