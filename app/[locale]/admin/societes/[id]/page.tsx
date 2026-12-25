@@ -5,6 +5,7 @@ import { getDict } from "@/lib/i18n";
 import { getSession } from "@/lib/auth";
 import type { Company } from "@/lib/types";
 import { formatDate, formatMAD } from "@/lib/utils";
+import AuditLog from "@/components/admin/AuditLog";
 import { setCompanyStatus, extendSubscription, setDates, resetOwnerPassword } from "../../actions";
 import { SubmitButton } from "@/components/ui/client";
 
@@ -101,6 +102,7 @@ export default async function AdminCompany({ params, searchParams }: { params: P
           </form>}
         </section>
       </div>
+      {!c.is_demo && <AuditLog companyId={id} d={d} locale={locale} />}
     </div>
   );
 }

@@ -1,7 +1,7 @@
-import { createHash } from "node:crypto";
 import { after, NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getDemoCompanyId } from "@/lib/demo";
+import { cleanPhone, ipHash } from "@/lib/request";
 import { sendPushToUsers } from "@/lib/push";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -14,14 +14,6 @@ const Body = z.object({
   dropoff: z.string().max(200).nullish(),
 });
 
-/** 06…, +212 6…, 00212 6… → 06XXXXXXXX ; numéro étranger accepté seulement avec +. */
-function cleanPhone(raw: string) {
-  const p = raw.replace(/[^\d+]/g, "").replace(/^00/, "+");
-  const local = p.replace(/^\+?212(?=0?[5-8]\d{8}$)/, "").replace(/^(?=[5-8]\d{8}$)/, "0");
-  if (/^0[5-8]\d{8}$/.test(local)) return local;
-  return /^\+(?!212)\d{8,15}$/.test(p) ? p : null;
-}
-
 /** Demande d'ambulance. La base garantit qu'une ambulance n'a qu'une demande à la fois. */
 export async function POST(req: NextRequest) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
@@ -30,11 +22,10 @@ export async function POST(req: NextRequest) {
   const phone = cleanPhone(b.phone);
   if (!phone) return NextResponse.json({ error: "phone" }, { status: 400 });
 
-  const ip = req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "";
   const demo = !!(await getDemoCompanyId());
   const { data, error } = await createAdminClient().rpc("create_ride", {
     p_vehicle: b.vehicle, p_name: b.name ?? "", p_phone: phone, p_lat: b.lat, p_lng: b.lng, p_dropoff: b.dropoff ?? "",
-    p_ip: createHash("sha256").update(`${process.env.SUPABASE_SERVICE_ROLE_KEY}|${ip}`).digest("hex").slice(0, 32), p_demo: demo,
+    p_ip: ipHash(req.headers), p_demo: demo,
   }).maybeSingle();
   if (error || !data) {
     const known = ["taken", "already_active", "too_many", "too_far"].find((k) => k === error?.message);

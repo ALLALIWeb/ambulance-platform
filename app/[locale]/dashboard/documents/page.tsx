@@ -74,7 +74,7 @@ export default async function Documents({ params, searchParams }: { params: Prom
           <Field label={t.reference} name="reference" defaultValue={editing?.reference} dir="ltr" />
           <Field label={t.issued_on} name="issued_on" type="date" defaultValue={editing?.issued_on} />
           <Field label={t.expires_on} name="expires_on" type="date" defaultValue={editing?.expires_on} />
-          <Field label={t.file} name="file" type="file" accept="image/*,application/pdf" />
+          <Field label={t.file} name="file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" />
           <TextArea label={t.notes} name="notes" defaultValue={editing?.notes} className="sm:col-span-2 lg:col-span-3" />
         </FormCard>
       )}

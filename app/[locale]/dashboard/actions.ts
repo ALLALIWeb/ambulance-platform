@@ -2,6 +2,7 @@
 import { randomUUID } from "crypto";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { sniffDocument } from "@/lib/file-type";
 import { z } from "zod";
 import { requireCompany } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -205,9 +206,11 @@ export async function saveDocument(f: FormData) {
   const file = f.get("file");
   if (file instanceof File && file.size > 0) {
     if (file.size > 5 * 1024 * 1024) fail("file too large");
-    const ext = (file.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "");
-    const path = `${company.id}/${randomUUID()}.${ext}`;
-    const { error } = await supabase.storage.from("documents").upload(path, file, { contentType: file.type || undefined });
+    // Le type vient du contenu, pas du nom ni du navigateur : un programme renommé en .pdf est refusé.
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const type = sniffDocument(bytes) ?? fail("PDF, JPG, PNG, WebP");
+    const path = `${company.id}/${randomUUID()}.${type.ext}`;
+    const { error } = await supabase.storage.from("documents").upload(path, bytes, { contentType: type.mime });
     if (error) fail(error.message);
     row.file_path = path;
   }

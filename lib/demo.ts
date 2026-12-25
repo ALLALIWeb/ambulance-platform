@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { getSession } from "@/lib/auth";
+import { phoneKey } from "@/lib/geo";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { PublicCompany } from "@/lib/types";
 
@@ -22,6 +23,9 @@ export const directoryView = async () => ((await getDemoCompanyId()) ? "demo_com
 /** Liste relevée sur Google Maps et montrée aux visiteurs. status = approved : affichée ; suspended : masquée. */
 export const PUBLIC_LIST_SLUGS = "demo-liste-%";
 
+/** Début de admin_notes d'une fiche retirée à la main : elle reste masquée même si toute la liste est réaffichée. */
+export const HIDDEN_NOTE = "masquee ";
+
 /**
  * Fiches non vérifiées, à n'afficher que s'il n'y a aucune société inscrite.
  * Lecture service-role (la RLS réserve is_demo à l'admin) : ne sélectionner que des colonnes publiques.
@@ -34,12 +38,15 @@ export const getUnverifiedCompanies = cache(async (filter: { city?: string; slug
     .from("companies")
     .select("id, name, slug, city_slug, address, phone, whatsapp, lat, lng, admin_notes")
     .eq("is_demo", true).eq("status", "approved").like("slug", PUBLIC_LIST_SLUGS)
-    .like("admin_notes", "%source:maps%");
+    .like("admin_notes", "%source:maps%").not("admin_notes", "like", `${HIDDEN_NOTE}%`);
   if (filter.city) query = query.eq("city_slug", filter.city);
   if (filter.slug) query = query.eq("slug", filter.slug);
   const { data, error } = await query.order("name").limit(500);
   if (error) console.error("[liste publique]", error.message);
-  return (data ?? []).map(({ admin_notes, ...c }) => {
+  // Même numéro deux fois dans la même ville : une seule fiche.
+  const seen = new Set<string>();
+  const unique = (data ?? []).filter((c) => { const k = `${c.city_slug}|${phoneKey(c.phone)}`; return !seen.has(k) && !!seen.add(k); });
+  return unique.map(({ admin_notes, ...c }) => {
     const rating = admin_notes?.match(/ note:([\d.]+)\/(\d+)/);
     return {
     ...c, services: [], is_24h: false, featured: false, vehicle_count: 0,

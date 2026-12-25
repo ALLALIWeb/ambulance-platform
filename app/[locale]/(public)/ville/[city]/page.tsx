@@ -8,7 +8,7 @@ import { getCities, cityName } from "@/lib/cities";
 import { createClient } from "@/lib/supabase/server";
 import type { PublicCompany } from "@/lib/types";
 import MapExplorer from "@/components/live/MapExplorer";
-import { nearestCities } from "@/lib/geo";
+import { nearestCities, nearestCompanies } from "@/lib/geo";
 import { directoryView, getDemoCompanyId, getUnverifiedCompanies } from "@/lib/demo";
 import { shareMetadata } from "@/lib/seo";
 import { getCityArticle } from "@/lib/articles";
@@ -37,11 +37,14 @@ const loadCompanies = cache(async (slug: string, lat: number, lng: number) => {
     .order("featured", { ascending: false })
     .order("vehicle_count", { ascending: false });
   const companies = (data as PublicCompany[]) ?? [];
-  if (companies.length > 0 || view !== "public_companies") return { companies, nearby: [], listed: [] };
+  if (companies.length > 0 || view !== "public_companies") return { companies, nearby: [], listed: [], listedNear: [] };
   const { data: near, error } = await supabase.rpc("nearby_companies", { p_lat: lat, p_lng: lng, p_limit: 6 });
   if (error) console.error("[ville] nearby_companies :", error.message);
   const nearby = (near as PublicCompany[]) ?? [];
-  return { companies, nearby, listed: nearby.length || error ? [] : await getUnverifiedCompanies({ city: slug }) };
+  const listed = nearby.length || error ? [] : await getUnverifiedCompanies({ city: slug });
+  // Ville sans aucune fiche : on montre les plus proches avec leur distance, plutôt qu'une page vide.
+  const listedNear = companies.length || nearby.length || listed.length ? [] : nearestCompanies(await getUnverifiedCompanies(), lat, lng, 6, 200);
+  return { companies, nearby, listed, listedNear };
 });
 
 export async function generateMetadata({ params }: P): Promise<Metadata> {
@@ -54,9 +57,9 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
   const article = getCityArticle(slug, locale);
   const title = article?.title ?? t(d.city.title, { city: name });
   const description = article?.description ?? t(d.city.subtitle, { city: name });
-  const { listed } = await loadCompanies(slug, city.lat, city.lng);
+  const { listed, listedNear } = await loadCompanies(slug, city.lat, city.lng);
   return {
-    ...(listed.length > 0 && !article && { robots: { index: false, follow: true } }),
+    ...((listed.length > 0 || listedNear.length > 0) && !article && { robots: { index: false, follow: true } }),
     title,
     description,
     ...shareMetadata(locale, title, description, `/${locale}/ville/${slug}`, article?.image),
@@ -71,7 +74,7 @@ export default async function CityPage({ params }: P) {
   const { city, cities } = await load(slug);
   if (!city) notFound();
 
-  const { companies, nearby, listed } = await loadCompanies(slug, city.lat, city.lng);
+  const { companies, nearby, listed, listedNear } = await loadCompanies(slug, city.lat, city.lng);
   const demo = !!(await getDemoCompanyId());
   const article = getCityArticle(slug, locale);
   // Sous l'article : les sociétés inscrites de la ville d'abord, puis toute la liste relevée sur Google Maps.
@@ -124,8 +127,8 @@ export default async function CityPage({ params }: P) {
       {[jsonLd, faqLd, crumbsLd].map((x, i) => x && <script key={i} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(x).replace(/</g, "\\u003c") }} />)}
       <MapExplorer
         d={d} locale={locale} title={article?.h1 ?? t(d.city.title, { city: name })} city={city} demo={demo}
-        companies={companies.length ? companies : nearby.length ? nearby : listed}
-        intro={!companies.length && nearby.length ? t(d.city.nearbyIntro, { city: name }) : t(d.city.subtitle, { city: name })}
+        companies={companies.length ? companies : nearby.length ? nearby : listed.length ? listed : listedNear.map((c) => { const x = cities.find((v) => v.slug === c.city_slug); return { ...c, city_label: x && cityName(x, locale) }; })}
+        intro={listedNear.length ? t(d.city.nearbyListed, { city: name }) : !companies.length && nearby.length ? t(d.city.nearbyIntro, { city: name }) : t(d.city.subtitle, { city: name })}
       />
       {article && <CityArticle a={article} companies={directory} city={name} d={d} locale={locale} />}
       <div className="container-page relative z-10 bg-slate-50 py-10">
