@@ -12,6 +12,7 @@ import type { PublicCompany } from "@/lib/types";
 import { ContactButtons } from "@/components/public/CompanyCard";
 import { mapsUrl } from "@/lib/utils";
 import UnverifiedNotice from "@/components/public/UnverifiedNotice";
+import ReportForm from "@/components/public/ReportForm";
 import TrackView from "@/components/public/TrackView";
 import { AmbulanceIcon, ClockIcon, PinIcon, StarIcon } from "@/components/icons";
 
@@ -108,6 +109,7 @@ export default async function CompanyPage({ params }: P) {
               <PinIcon className="h-4 w-4" /> Google Maps
             </a>
           </div>
+          {!c.is_demo && <ReportForm companyId={c.id} unverified={!!c.unverified} d={d} locale={locale} />}
         </aside>
       </div>
     </div>

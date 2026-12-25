@@ -64,6 +64,7 @@ export function CompanyRow({ c, d, locale, selected }: { c: PublicCompany; d: Di
         </span>
         <span className="flex items-center gap-1.5 text-xs text-slate-600">
           {km && <b className="shrink-0 font-semibold text-slate-900">{km}</b>}
+          {c.city_label && <b className="shrink-0 font-semibold text-slate-900">{c.city_label}</b>}
           {(c.unverified || c.is_demo) && <span className="shrink-0 text-amber-800">{c.is_demo ? d.demo.badge : d.unverified.badge}</span>}
           {c.is_24h && <span className="shrink-0">{d.company.open24}</span>}
           {c.address && <span className="truncate">{c.address}</span>}

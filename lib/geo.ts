@@ -1,4 +1,4 @@
-import type { City } from "@/lib/types";
+import type { City, PublicCompany } from "@/lib/types";
 
 /** Distance en km entre deux points (Haversine). */
 export function distanceKm(lat1: number, lng1: number, lat2: number, lng2: number) {
@@ -38,3 +38,15 @@ export function normalizeName(s: string) {
     .replace(/\s+/g, " ")
     .trim();
 }
+
+/** Les n sociétés les plus proches d'un point, à moins de maxKm, avec leur distance. */
+export function nearestCompanies(rows: PublicCompany[], lat: number, lng: number, n: number, maxKm: number) {
+  return rows
+    .map((c) => ({ ...c, distance_km: Math.round(distanceKm(lat, lng, c.lat, c.lng) * 10) / 10 }))
+    .filter((c) => c.distance_km <= maxKm)
+    .sort((a, b) => a.distance_km - b.distance_km)
+    .slice(0, n);
+}
+
+/** Chiffres utiles d'un numéro marocain, pour comparer : « +212 6 12… » et « 06 12… » donnent la même clé. */
+export const phoneKey = (p: string) => p.replace(/\D/g, "").replace(/^(00)?212/, "").replace(/^0/, "");
