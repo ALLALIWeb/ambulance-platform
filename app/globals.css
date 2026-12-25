@@ -39,3 +39,5 @@ body { @apply bg-slate-50 text-ink-900 antialiased; }
 .live-map .amb-marker { transition: transform 1.2s linear; }
 .live-map.zooming .amb-marker { transition: none; }
 @media (prefers-reduced-motion: reduce) { .live-map .amb-marker { transition: none; } }
+/* Carte plein écran : le panneau du bas recouvre 24 px ; les crédits de la carte restent lisibles. */
+@media (max-width: 1023px) { .live-map-full .leaflet-bottom { margin-bottom: 26px; } }

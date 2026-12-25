@@ -36,11 +36,11 @@ export default function PwaInstall({ d }: { d: Dict }) {
   if (!evt && !ios) return null;
   return (
     <div className="fixed inset-x-3 bottom-3 z-50 sm:inset-x-auto sm:end-4 sm:w-96">
-      <div className="card flex items-center gap-3 p-4 shadow-lg">
-        <img src="/icons/icon-192.png" alt="" className="h-11 w-11 rounded-xl" />
+      <div className="card flex items-center gap-3 p-2.5 shadow-lg sm:p-4">
+        <img src="/icons/icon-192.png" alt="" className="h-9 w-9 rounded-lg sm:h-11 sm:w-11" />
         <div className="min-w-0 flex-1 text-sm">
           <div className="font-semibold">{d.pwa.title}</div>
-          <div className="text-slate-600">{ios ? d.pwa.iosHint : d.pwa.subtitle}</div>
+          <div className={`text-xs text-slate-600 sm:text-sm ${ios ? "" : "max-sm:hidden"}`}>{ios ? d.pwa.iosHint : d.pwa.subtitle}</div>
         </div>
         {evt && (
           <button className="btn-primary btn-sm" onClick={async () => { await evt.prompt(); close(); }}>{d.pwa.install}</button>
