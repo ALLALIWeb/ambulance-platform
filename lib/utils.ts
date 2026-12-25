@@ -93,3 +93,7 @@ export function amountInFrenchWords(amount: number) {
   if (cts) s += " et " + words(cts) + " centime" + (cts > 1 ? "s" : "");
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
+
+/** Recherche Google Maps qui ouvre la fiche de la société (nom + ville). */
+export const mapsUrl = (c: { name: string; city_slug: string }) =>
+  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${c.name} ${c.city_slug.replace(/-/g, " ")}`)}`;
