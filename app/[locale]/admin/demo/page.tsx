@@ -4,7 +4,7 @@ import { getSession } from "@/lib/auth";
 import { getCompanyFormCities, cityName } from "@/lib/cities";
 import { Empty, Field } from "@/components/ui/form";
 import { ConfirmButton, SubmitButton } from "@/components/ui/client";
-import { createDemoCompany, deleteDemoCompany, startDemo } from "./actions";
+import { createDemoCompany, deleteDemoCompany, setPublicList, startDemo } from "./actions";
 
 export default async function DemoPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ err?: string }> }) {
   const { locale: l } = await params;
@@ -14,15 +14,23 @@ export default async function DemoPage({ params, searchParams }: { params: Promi
   const t = d.demo;
   const { supabase } = await getSession();
   const [{ data }, cities] = await Promise.all([
-    supabase.from("companies").select("id, name, city_slug, phone").eq("is_demo", true).order("created_at"),
+    supabase.from("companies").select("id, name, slug, status, city_slug, phone").eq("is_demo", true).order("created_at"),
     getCompanyFormCities(),
   ]);
+  const list = (data ?? []).filter((c) => c.slug.startsWith("demo-liste-"));
+  const shown = list.filter((c) => c.status === "approved").length;
   const names = new Map(cities.map((c) => [c.slug, cityName(c, locale)]));
   const hidden = (id?: string) => <><input type="hidden" name="locale" value={locale} />{id && <input type="hidden" name="id" value={id} />}</>;
   return (
     <div className="space-y-6">
       <div><h1 className="text-2xl font-bold">{t.title}</h1><p className="mt-1 max-w-3xl text-sm text-slate-600">{t.intro}</p></div>
       {err && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{t.error}</p>}
+      {list.length > 0 && (
+        <section className="card flex flex-wrap items-center justify-between gap-3 p-6">
+          <div><h2 className="font-bold">{t.publicSwitch}</h2><p className="mt-1 max-w-2xl text-sm text-slate-600">{shown ? t.publicOn : t.publicOff} ({shown}/{list.length})</p></div>
+          <form action={setPublicList}>{hidden()}<input type="hidden" name="show" value={shown ? "0" : "1"} /><SubmitButton>{shown ? t.publicHide : t.publicShow}</SubmitButton></form>
+        </section>
+      )}
       <section className="card p-6">
         <h2 className="font-bold">{t.companies}</h2>
         {!data?.length ? <Empty text={d.dash.empty} /> : (
