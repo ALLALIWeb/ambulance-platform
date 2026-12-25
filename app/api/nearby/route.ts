@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { directoryView } from "@/lib/demo";
+import { directoryView, getUnverifiedCompanies } from "@/lib/demo";
 import type { PublicCompany } from "@/lib/types";
 
 const LIMIT = 24;
@@ -15,6 +15,19 @@ function distanceKm(lat1: number, lng1: number, lat2: number, lng2: number) {
   return 6371 * 2 * Math.asin(Math.sqrt(a));
 }
 
+/** Tri sur la distance exacte (comme la fonction SQL), arrondi seulement à l'affichage. */
+function nearest(rows: PublicCompany[], lat: number, lng: number) {
+  return rows
+    .map((c) => ({ ...c, distance_km: distanceKm(lat, lng, c.lat, c.lng) }))
+    .sort((a, b) => {
+      const fa = a.featured && a.distance_km <= FEATURED_RADIUS_KM ? 1 : 0;
+      const fb = b.featured && b.distance_km <= FEATURED_RADIUS_KM ? 1 : 0;
+      return fb - fa || a.distance_km - b.distance_km;
+    })
+    .slice(0, LIMIT)
+    .map((c) => ({ ...c, distance_km: Math.round(c.distance_km * 10) / 10 }));
+}
+
 export async function GET(req: NextRequest) {
   const lat = Number(req.nextUrl.searchParams.get("lat"));
   const lng = Number(req.nextUrl.searchParams.get("lng"));
@@ -24,12 +37,15 @@ export async function GET(req: NextRequest) {
   const supabase = await createClient();
   const headers = { "cache-control": "no-store" };
 
+  // Une société inscrite passe toujours avant : les fiches non vérifiées ne servent que si la recherche est vide.
+  const orUnverified = async (found: PublicCompany[]) => (found.length ? found : nearest(await getUnverifiedCompanies(), lat, lng));
+
   // 1) Fonction SQL (rapide, calcul en base)
   //    (jamais les sociétés de démo : en mode démo, l'admin passe directement au calcul ci-dessous)
   const view = await directoryView();
   if (view === "public_companies") {
     const { data, error } = await supabase.rpc("nearby_companies", { p_lat: lat, p_lng: lng, p_limit: LIMIT });
-    if (!error) return NextResponse.json(data ?? [], { headers });
+    if (!error) return NextResponse.json(await orUnverified((data ?? []) as PublicCompany[]), { headers });
     console.error("[nearby] nearby_companies :", error.code, error.message, error.hint ?? "");
   }
 
@@ -50,15 +66,6 @@ export async function GET(req: NextRequest) {
     rows.push(...((page ?? []) as unknown as PublicCompany[]));
     if ((page?.length ?? 0) < PAGE_SIZE) break;
   }
-  // Tri sur la distance exacte (comme la fonction SQL), arrondi seulement à l'affichage.
-  const results = rows
-    .map((c) => ({ ...c, distance_km: distanceKm(lat, lng, c.lat, c.lng) }))
-    .sort((a, b) => {
-      const fa = a.featured && a.distance_km <= FEATURED_RADIUS_KM ? 1 : 0;
-      const fb = b.featured && b.distance_km <= FEATURED_RADIUS_KM ? 1 : 0;
-      return fb - fa || a.distance_km - b.distance_km;
-    })
-    .slice(0, LIMIT)
-    .map((c) => ({ ...c, distance_km: Math.round(c.distance_km * 10) / 10 }));
-  return NextResponse.json(results, { headers });
+  const results = nearest(rows, lat, lng);
+  return NextResponse.json(view === "public_companies" ? await orUnverified(results) : results, { headers });
 }
