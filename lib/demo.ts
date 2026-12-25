@@ -43,3 +43,13 @@ export const getUnverifiedCompanies = cache(async (filter: { city?: string; slug
     unverified: true, approx_position: !admin_notes?.endsWith("position:maps"),
   }));
 });
+
+/** Toutes les fiches à montrer sur la carte d'accueil : les sociétés inscrites, sinon la liste non vérifiée. */
+export async function getDirectory(): Promise<PublicCompany[]> {
+  const { supabase } = await getSession();
+  const view = await directoryView();
+  const { data, error } = await supabase.from(view).select("*").order("id").limit(1000);
+  if (error) console.error("[carte]", error.message);
+  const rows = (data ?? []) as PublicCompany[];
+  return rows.length || view !== "public_companies" ? rows : getUnverifiedCompanies();
+}

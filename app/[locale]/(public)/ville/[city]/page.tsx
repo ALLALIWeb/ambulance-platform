@@ -7,10 +7,9 @@ import { getDict, t } from "@/lib/i18n";
 import { getCities, cityName } from "@/lib/cities";
 import { createClient } from "@/lib/supabase/server";
 import type { PublicCompany } from "@/lib/types";
-import UnverifiedNotice from "@/components/public/UnverifiedNotice";
-import CompanyCard from "@/components/public/CompanyCard";
+import MapExplorer from "@/components/live/MapExplorer";
 import { nearestCities } from "@/lib/geo";
-import { directoryView, getUnverifiedCompanies } from "@/lib/demo";
+import { directoryView, getDemoCompanyId, getUnverifiedCompanies } from "@/lib/demo";
 import { shareMetadata } from "@/lib/seo";
 
 type P = { params: Promise<{ locale: string; city: string }> };
@@ -68,6 +67,7 @@ export default async function CityPage({ params }: P) {
   if (!city) notFound();
 
   const { companies, nearby, listed } = await loadCompanies(slug, city.lat, city.lng);
+  const demo = !!(await getDemoCompanyId());
   const name = cityName(city, locale);
   const nearCities = nearestCities(city.lat, city.lng, cities.filter((c) => c.slug !== slug), 12).map((x) => x.city);
 
@@ -82,36 +82,15 @@ export default async function CityPage({ params }: P) {
   };
 
   return (
-    <div className="container-page py-10">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      <h1 className="text-3xl font-extrabold">{t(d.city.title, { city: name })}</h1>
-      <p className="mt-2 text-slate-600">{t(d.city.subtitle, { city: name })}</p>
-
-      {companies.length === 0 ? (
-        nearby.length > 0 ? (
-          <>
-            <p className="mt-8 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">{t(d.city.nearbyIntro, { city: name })}</p>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {nearby.map((c) => <CompanyCard key={c.id} c={c} d={d} locale={locale} />)}
-            </div>
-          </>
-        ) : listed.length > 0 ? (
-          <>
-            <UnverifiedNotice d={d} />
-            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {listed.map((c) => <CompanyCard key={c.id} c={c} d={d} locale={locale} />)}
-            </div>
-          </>
-        ) : (
-          <p className="mt-8 rounded-xl bg-slate-100 p-6 text-center text-slate-600">{d.home.noResults}</p>
-        )
-      ) : (
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {companies.map((c) => <CompanyCard key={c.id} c={c} d={d} locale={locale} />)}
-        </div>
-      )}
-
-      <h2 className="mt-14 text-lg font-bold">{d.city.nearCities}</h2>
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <MapExplorer
+        d={d} locale={locale} title={t(d.city.title, { city: name })} city={city} demo={demo}
+        companies={companies.length ? companies : nearby.length ? nearby : listed}
+        intro={!companies.length && nearby.length ? t(d.city.nearbyIntro, { city: name }) : t(d.city.subtitle, { city: name })}
+      />
+      <div className="container-page relative z-10 bg-slate-50 py-10">
+      <h2 className="text-lg font-bold">{d.city.nearCities}</h2>
       <div className="mt-3 flex flex-wrap gap-2">
         {nearCities.map((c) => (
           <Link key={c.slug} href={`/${locale}/ville/${c.slug}`} className="badge bg-white px-3 py-1.5 text-sm text-slate-700 ring-1 ring-slate-200 hover:ring-brand-500">
@@ -122,6 +101,7 @@ export default async function CityPage({ params }: P) {
           {d.city.allCitiesLink}
         </Link>
       </div>
-    </div>
+      </div>
+    </>
   );
 }

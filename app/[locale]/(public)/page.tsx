@@ -1,33 +1,24 @@
 import Link from "next/link";
 import { isLocale, type Locale } from "@/lib/constants";
 import { getDict } from "@/lib/i18n";
-import { getDemoCompanyId } from "@/lib/demo";
+import { getDemoCompanyId, getDirectory } from "@/lib/demo";
 import { getCities } from "@/lib/cities";
 import { MAJOR_CITY_SLUGS } from "@/lib/cities-data";
 import CityPicker from "@/components/public/CityPicker";
-import NearbySearch from "@/components/public/NearbySearch";
+import MapExplorer from "@/components/live/MapExplorer";
 import { LocateIcon, PhoneIcon, ShieldIcon, BuildingIcon } from "@/components/icons";
 
 export default async function Home({ params }: { params: Promise<{ locale: string }> }) {
   const { locale: l } = await params;
   const locale: Locale = isLocale(l) ? l : "fr";
   const d = getDict(locale);
-  const [cities, demoId] = await Promise.all([getCities(), getDemoCompanyId()]);
+  const [cities, demoId, companies] = await Promise.all([getCities(), getDemoCompanyId(), getDirectory()]);
 
   return (
     <>
-      <section className="bg-gradient-to-b from-brand-600 to-brand-700 text-white">
-        <div className="container-page py-12 sm:py-16">
-          <h1 className="max-w-2xl text-3xl font-extrabold leading-tight sm:text-5xl">{d.home.heroTitle}</h1>
-          <p className="mt-4 max-w-xl text-base text-red-50 sm:text-lg">{d.home.heroSubtitle}</p>
-        </div>
-      </section>
+      <MapExplorer d={d} locale={locale} title={d.home.heroTitle} cities={cities} companies={companies} demo={!!demoId} />
 
-      <div className="container-page -mt-6 space-y-14">
-        <div className="card p-5 sm:p-8">
-          <NearbySearch d={d} locale={locale} cities={cities} demo={!!demoId} />
-        </div>
-
+      <div className="container-page relative z-10 space-y-14 bg-slate-50 py-12">
         <section id="villes" className="scroll-mt-20">
           <h2 className="text-xl font-bold">{d.home.chooseCity}</h2>
           <div className="mt-4">

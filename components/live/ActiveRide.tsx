@@ -20,7 +20,7 @@ export default function ActiveRide({ d, locale }: { d: Dict; locale: string }) {
   }, []);
   if (!ride) return null;
   return (
-    <div role="status" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-emerald-50 p-4 text-emerald-900">
+    <div role="status" className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">
       <strong>{ride.done ? d.live.rateTitle : d.live.current}</strong>
       <Link href={`/${locale}/suivi/${ride.token}`} className="btn-green">{ride.done ? d.live.rateSend : d.live.follow}</Link>
     </div>
