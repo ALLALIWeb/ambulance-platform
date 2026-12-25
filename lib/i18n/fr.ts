@@ -415,6 +415,8 @@ const fr = {
   article: {
     toc: "Sommaire", updated: "Mis à jour le {date}", sources: "Sources :", phone: "Téléphone", address: "Adresse", hours: "Horaires",
     maps24: "Ouvert 24h/24 (selon Google Maps)", rating: "Note Google", ratingValue: "{r} ({n} avis)",
+    short: "En bref", shortAnswer: "Pour une urgence vitale à {city}, appelez le 15 (Protection civile) ou le 141 (SAMU).",
+    shortList: "Pour un transport prévu, cette page donne le téléphone et l'adresse de {n} société(s) d'ambulance à {city}. Celles qui portent la mention « Non vérifié » viennent de Google Maps.",
   },
   unverified: {
     badge: "Non vérifié",
