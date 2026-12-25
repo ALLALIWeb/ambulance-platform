@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { isLocale, type Locale } from "@/lib/constants";
@@ -6,9 +7,10 @@ import { getDict, t } from "@/lib/i18n";
 import { getCities, cityName } from "@/lib/cities";
 import { createClient } from "@/lib/supabase/server";
 import type { PublicCompany } from "@/lib/types";
+import UnverifiedNotice from "@/components/public/UnverifiedNotice";
 import CompanyCard from "@/components/public/CompanyCard";
 import { nearestCities } from "@/lib/geo";
-import { directoryView } from "@/lib/demo";
+import { directoryView, getUnverifiedCompanies } from "@/lib/demo";
 import { shareMetadata } from "@/lib/seo";
 
 type P = { params: Promise<{ locale: string; city: string }> };
@@ -21,6 +23,24 @@ async function load(slug: string) {
   return { city, cities };
 }
 
+/** Sociétés de la ville, sinon les plus proches, sinon les fiches non vérifiées de la ville. */
+const loadCompanies = cache(async (slug: string, lat: number, lng: number) => {
+  const supabase = await createClient();
+  const view = await directoryView();
+  const { data } = await supabase
+    .from(view)
+    .select("*")
+    .eq("city_slug", slug)
+    .order("featured", { ascending: false })
+    .order("vehicle_count", { ascending: false });
+  const companies = (data as PublicCompany[]) ?? [];
+  if (companies.length > 0 || view !== "public_companies") return { companies, nearby: [], listed: [] };
+  const { data: near, error } = await supabase.rpc("nearby_companies", { p_lat: lat, p_lng: lng, p_limit: 6 });
+  if (error) console.error("[ville] nearby_companies :", error.message);
+  const nearby = (near as PublicCompany[]) ?? [];
+  return { companies, nearby, listed: nearby.length || error ? [] : await getUnverifiedCompanies({ city: slug }) };
+});
+
 export async function generateMetadata({ params }: P): Promise<Metadata> {
   const { locale: l, city: slug } = await params;
   const locale: Locale = isLocale(l) ? l : "fr";
@@ -30,7 +50,9 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
   const name = cityName(city, locale);
   const title = t(d.city.title, { city: name });
   const description = t(d.city.subtitle, { city: name });
+  const { listed } = await loadCompanies(slug, city.lat, city.lng);
   return {
+    ...(listed.length > 0 && { robots: { index: false, follow: true } }),
     title,
     description,
     ...shareMetadata(locale, title, description, `/${locale}/ville/${slug}`),
@@ -45,24 +67,8 @@ export default async function CityPage({ params }: P) {
   const { city, cities } = await load(slug);
   if (!city) notFound();
 
-  const supabase = await createClient();
-  const view = await directoryView();
-  const { data } = await supabase
-    .from(view)
-    .select("*")
-    .eq("city_slug", slug)
-    .order("featured", { ascending: false })
-    .order("vehicle_count", { ascending: false });
-  const companies = (data as PublicCompany[]) ?? [];
+  const { companies, nearby, listed } = await loadCompanies(slug, city.lat, city.lng);
   const name = cityName(city, locale);
-
-  // Aucune société dans cette ville : on montre les plus proches.
-  let nearby: PublicCompany[] = [];
-  if (companies.length === 0 && view === "public_companies") {
-    const { data: near, error } = await supabase.rpc("nearby_companies", { p_lat: city.lat, p_lng: city.lng, p_limit: 6 });
-    if (error) console.error("[ville] nearby_companies :", error.message);
-    nearby = (near as PublicCompany[]) ?? [];
-  }
   const nearCities = nearestCities(city.lat, city.lng, cities.filter((c) => c.slug !== slug), 12).map((x) => x.city);
 
   const jsonLd = {
@@ -87,6 +93,13 @@ export default async function CityPage({ params }: P) {
             <p className="mt-8 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">{t(d.city.nearbyIntro, { city: name })}</p>
             <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {nearby.map((c) => <CompanyCard key={c.id} c={c} d={d} locale={locale} />)}
+            </div>
+          </>
+        ) : listed.length > 0 ? (
+          <>
+            <UnverifiedNotice d={d} />
+            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {listed.map((c) => <CompanyCard key={c.id} c={c} d={d} locale={locale} />)}
             </div>
           </>
         ) : (
