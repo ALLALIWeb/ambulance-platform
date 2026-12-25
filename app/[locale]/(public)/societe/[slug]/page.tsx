@@ -1,31 +1,35 @@
 import Link from "next/link";
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { isLocale, type Locale } from "@/lib/constants";
 import { getDict, type Dict } from "@/lib/i18n";
 import { getCities, cityName } from "@/lib/cities";
 import { createClient } from "@/lib/supabase/server";
-import { directoryView } from "@/lib/demo";
+import { directoryView, getUnverifiedCompanies } from "@/lib/demo";
 import { shareMetadata } from "@/lib/seo";
 import type { PublicCompany } from "@/lib/types";
 import { ContactButtons } from "@/components/public/CompanyCard";
+import { mapsUrl } from "@/lib/utils";
+import UnverifiedNotice from "@/components/public/UnverifiedNotice";
 import TrackView from "@/components/public/TrackView";
 import { AmbulanceIcon, ClockIcon, PinIcon, StarIcon } from "@/components/icons";
 
 type P = { params: Promise<{ locale: string; slug: string }> };
 export const revalidate = 300;
 
-async function getCompany(slug: string) {
+const getCompany = cache(async (slug: string) => {
   const supabase = await createClient();
   const { data } = await supabase.from(await directoryView()).select("*").eq("slug", slug).maybeSingle();
-  return data as PublicCompany | null;
-}
+  return (data as PublicCompany | null) ?? (await getUnverifiedCompanies({ slug }))[0] ?? null;
+});
 
 export async function generateMetadata({ params }: P): Promise<Metadata> {
   const { locale: l, slug } = await params;
   const locale: Locale = isLocale(l) ? l : "fr";
   const c = await getCompany(slug);
   if (!c) return {};
+  if (c.unverified) return { title: `${c.name} (${getDict(locale).unverified.badge})`, robots: { index: false, follow: false } };
   const desc = (locale === "ar" ? c.description_ar || c.description_fr : c.description_fr || c.description_ar) || undefined;
   const path = `/${locale}/societe/${slug}`;
   return {
@@ -52,11 +56,13 @@ export default async function CompanyPage({ params }: P) {
       <Link href={city ? `/${locale}/ville/${city.slug}` : `/${locale}`} className="text-sm text-slate-500 hover:text-slate-900">
         ← {d.company.backToList}{city ? ` · ${cityName(city, locale)}` : ""}
       </Link>
+      {c.unverified && <UnverifiedNotice d={d} />}
       <div className="mt-4 grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <div className="card p-6">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-extrabold sm:text-3xl">{c.name}</h1>
+              {c.unverified && <span className="badge bg-amber-100 text-amber-900">{d.unverified.badge}</span>}
               {c.featured && <span className="badge bg-amber-100 text-amber-800"><StarIcon className="h-3 w-3" /> {d.company.featured}</span>}
             </div>
             <div className="mt-3 flex flex-wrap gap-2 text-sm">
@@ -79,6 +85,7 @@ export default async function CompanyPage({ params }: P) {
             )}
           </div>
           <div className="card overflow-hidden">
+            {c.approx_position && <p className="bg-amber-50 p-3 text-sm text-amber-900">{d.unverified.approxLong}</p>}
             <iframe
               title="map"
               className="h-72 w-full"
@@ -94,7 +101,7 @@ export default async function CompanyPage({ params }: P) {
             {c.address && (
               <p className="flex items-start gap-2 text-sm text-slate-600"><PinIcon className="mt-0.5 h-4 w-4 shrink-0" /> {c.address}</p>
             )}
-            <a href={`https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lng}`} target="_blank" rel="noopener noreferrer" className="btn-outline w-full">
+            <a href={c.unverified ? mapsUrl(c) : `https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lng}`} target="_blank" rel="noopener noreferrer" className="btn-outline w-full">
               <PinIcon className="h-4 w-4" /> Google Maps
             </a>
           </div>

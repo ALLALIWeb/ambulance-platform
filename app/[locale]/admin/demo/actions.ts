@@ -7,7 +7,7 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
 import { getCompanyFormCities } from "@/lib/cities";
 import { isLocale, SERVICES } from "@/lib/constants";
-import { DEMO_COOKIE } from "@/lib/demo";
+import { DEMO_COOKIE, PUBLIC_LIST_SLUGS } from "@/lib/demo";
 import { demoPhone, seedDemoActivity } from "@/lib/demo-data";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { slugify } from "@/lib/utils";
@@ -64,6 +64,20 @@ export async function startDemo(f: FormData) {
 export async function stopDemo(f: FormData) {
   const { page } = await ctx(f);
   (await cookies()).delete(DEMO_COOKIE);
+  revalidatePath("/", "layout");
+  redirect(page);
+}
+
+/** Affiche ou masque d'un coup la liste non vérifiée sur le site public. */
+export async function setPublicList(f: FormData) {
+  const { supabase, page } = await ctx(f);
+  const { error } = await supabase.from("companies")
+    .update({ status: f.get("show") === "1" ? "approved" : "suspended" })
+    .eq("is_demo", true).like("slug", PUBLIC_LIST_SLUGS);
+  if (error) {
+    console.error("[demo] affichage public :", error.message);
+    redirect(`${page}?err=1`);
+  }
   revalidatePath("/", "layout");
   redirect(page);
 }

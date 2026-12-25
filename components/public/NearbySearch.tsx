@@ -7,6 +7,7 @@ import { t } from "@/lib/i18n";
 import type { City, PublicCompany } from "@/lib/types";
 import { nearestCities, radiusFor, SEARCH_RADII_KM } from "@/lib/geo";
 import CompanyCard from "./CompanyCard";
+import UnverifiedNotice from "./UnverifiedNotice";
 import { LocateIcon } from "../icons";
 
 type State = "idle" | "locating" | "loading" | "done" | "denied" | "unavailable" | "error";
@@ -109,6 +110,7 @@ export default function NearbySearch({ d, locale, cities = [], auto = true }: { 
 
       {state === "done" && results.length > 0 && (
         <>
+          {results.some((c) => c.unverified) && <UnverifiedNotice d={d} />}
           {nearCity && <p className="mt-4 text-sm text-slate-600">{t(d.home.nearestCity, { city: locale === "ar" ? nearCity.name_ar : nearCity.name_fr })}</p>}
           {widened && (
             <p role="status" className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">

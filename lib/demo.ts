@@ -2,6 +2,8 @@ import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { getSession } from "@/lib/auth";
+import { createAdminClient } from "@/lib/supabase/admin";
+import type { PublicCompany } from "@/lib/types";
 
 export const DEMO_COOKIE = "demo-company";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -16,3 +18,28 @@ export const getDemoCompanyId = cache(async (): Promise<string | null> => {
 
 /** Vue à lire pour l'annuaire : réelle pour tout le monde, démo pour l'admin en mode démo. */
 export const directoryView = async () => ((await getDemoCompanyId()) ? "demo_companies" : "public_companies");
+
+/** Liste relevée sur Google Maps et montrée aux visiteurs. status = approved : affichée ; suspended : masquée. */
+export const PUBLIC_LIST_SLUGS = "demo-liste-%";
+
+/**
+ * Fiches non vérifiées, à n'afficher que s'il n'y a aucune société inscrite.
+ * Lecture service-role (la RLS réserve is_demo à l'admin) : ne sélectionner que des colonnes publiques.
+ * admin_notes contient « source:maps » si le numéro est réel (jamais de numéro fictif en public),
+ * et se termine par « position:maps » si la position vient aussi de la fiche Maps.
+ */
+export const getUnverifiedCompanies = cache(async (filter: { city?: string; slug?: string } = {}): Promise<PublicCompany[]> => {
+  let query = createAdminClient()
+    .from("companies")
+    .select("id, name, slug, city_slug, address, phone, whatsapp, lat, lng, admin_notes")
+    .eq("is_demo", true).eq("status", "approved").like("slug", PUBLIC_LIST_SLUGS)
+    .like("admin_notes", "%source:maps%");
+  if (filter.city) query = query.eq("city_slug", filter.city);
+  if (filter.slug) query = query.eq("slug", filter.slug);
+  const { data, error } = await query.order("name").limit(500);
+  if (error) console.error("[liste publique]", error.message);
+  return (data ?? []).map(({ admin_notes, ...c }) => ({
+    ...c, services: [], is_24h: false, featured: false, vehicle_count: 0,
+    unverified: true, approx_position: !admin_notes?.endsWith("position:maps"),
+  }));
+});
