@@ -33,3 +33,9 @@ body { @apply bg-slate-50 text-ink-900 antialiased; }
   .print-sheet { box-shadow: none !important; border: none !important; margin: 0 !important; padding: 0 !important; max-width: none !important; }
   @page { size: A4; margin: 14mm; }
 }
+
+/* Carte en direct : les ambulances glissent d'une position à l'autre. */
+.live-map { isolation: isolate; }
+.live-map .amb-marker { transition: transform 1.2s linear; }
+.live-map.zooming .amb-marker { transition: none; }
+@media (prefers-reduced-motion: reduce) { .live-map .amb-marker { transition: none; } }

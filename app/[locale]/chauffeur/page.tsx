@@ -7,6 +7,7 @@ import { setTripStatus, setVehicleStatus } from "./actions";
 import { SubmitButton } from "@/components/ui/client";
 import DriverPhotos from "@/components/dash/DriverPhotos";
 import { driverPhotoUrls } from "@/lib/driver-photos-server";
+import DriverLive from "@/components/driver/DriverLive";
 import DocStatus from "@/components/dash/DocStatus";
 import { PhoneIcon, PinIcon, RouteIcon, ClockIcon } from "@/components/icons";
 
@@ -57,7 +58,7 @@ export default async function DriverHome({ params }: { params: Promise<{ locale:
   const locale = isLocale(l) ? l : "fr";
   const d = getDict(locale);
   const a = d.driverApp;
-  const { supabase, driver } = await requireDriver(locale);
+  const { supabase, driver, demo } = await requireDriver(locale);
 
   const startOfDay = new Date(); startOfDay.setHours(0, 0, 0, 0);
   const [{ data: tripsData }, { data: vehiclesData }, { data: docsData }] = await Promise.all([
@@ -70,7 +71,9 @@ export default async function DriverHome({ params }: { params: Promise<{ locale:
   const trips = (tripsData ?? []) as Trip[];
   const vehicles = (vehiclesData ?? []) as Vehicle[];
   const vOf = (id: string | null) => vehicles.find((v) => v.id === id);
-  const current = trips.filter((t) => t.status === "in_progress");
+  // Les courses venues d'une demande en direct sont pilotées par <DriverLive>.
+  const live = trips.some((t) => t.status === "in_progress" && t.is_live);
+  const current = trips.filter((t) => t.status === "in_progress" && !t.is_live);
   const upcoming = trips.filter((t) => t.status === "planned");
   const done = trips.filter((t) => t.status === "done" && new Date(t.finished_at ?? t.trip_date) >= startOfDay);
   const myVehicle = vOf(current[0]?.vehicle_id ?? upcoming[0]?.vehicle_id ?? null);
@@ -78,6 +81,8 @@ export default async function DriverHome({ params }: { params: Promise<{ locale:
 
   return (
     <div className="space-y-6">
+      <DriverLive d={d} vehicles={vehicles.map(({ id, plate, status }) => ({ id, plate, status }))} demoDriver={demo ? driver.id : null} hasRide={live} />
+
       {myVehicle && (
         <section className="card p-4">
           <div className="mb-3 flex items-center justify-between">

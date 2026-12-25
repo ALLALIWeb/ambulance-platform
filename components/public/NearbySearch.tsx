@@ -6,6 +6,8 @@ import type { Dict } from "@/lib/i18n";
 import { t } from "@/lib/i18n";
 import type { City, PublicCompany } from "@/lib/types";
 import { nearestCities, radiusFor, SEARCH_RADII_KM } from "@/lib/geo";
+import ActiveRide from "../live/ActiveRide";
+import LiveAmbulances from "../live/LiveAmbulances";
 import CompanyCard from "./CompanyCard";
 import UnverifiedNotice from "./UnverifiedNotice";
 import { LocateIcon } from "../icons";
@@ -22,10 +24,11 @@ function getPosition(): Promise<GeolocationPosition> {
   });
 }
 
-export default function NearbySearch({ d, locale, cities = [], auto = true }: { d: Dict; locale: Locale; cities?: City[]; auto?: boolean }) {
+export default function NearbySearch({ d, locale, cities = [], auto = true, demo = false }: { d: Dict; locale: Locale; cities?: City[]; auto?: boolean; demo?: boolean }) {
   const [state, setState] = useState<State>("idle");
   const [results, setResults] = useState<PublicCompany[]>([]);
   const [radius, setRadius] = useState<number | null>(SEARCH_RADII_KM[0]);
+  const [me, setMe] = useState<{ lat: number; lng: number } | null>(null);
   const [nearCity, setNearCity] = useState<City | null>(null);
 
   const locate = useCallback(async () => {
@@ -39,6 +42,7 @@ export default function NearbySearch({ d, locale, cities = [], auto = true }: { 
       return setState(e?.code === 1 ? "denied" : "unavailable");
     }
     const { latitude, longitude } = pos.coords;
+    setMe({ lat: latitude, lng: longitude });
     const near = nearestCities(latitude, longitude, cities, 1)[0];
     setNearCity(near && near.km < 80 ? near.city : null);
     setState("loading");
@@ -75,6 +79,7 @@ export default function NearbySearch({ d, locale, cities = [], auto = true }: { 
 
   return (
     <section>
+      <ActiveRide d={d} locale={locale} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-bold">{d.home.nearbyTitle}</h2>
         <button onClick={locate} disabled={busy} className="btn-outline">
@@ -92,6 +97,8 @@ export default function NearbySearch({ d, locale, cities = [], auto = true }: { 
           {state === "error" && cityLink}
         </div>
       )}
+
+      {me && <LiveAmbulances d={d} locale={locale} me={me} demo={demo} />}
 
       {busy && (
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
