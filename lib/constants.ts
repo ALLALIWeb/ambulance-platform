@@ -36,6 +36,11 @@ export const INVOICE_STATUSES = ["draft", "sent", "paid", "accepted", "cancelled
 
 /** Seuil d'alerte (jours) avant expiration d'un document */
 export const ALERT_DAYS = 15;
+/** Alerte vidange : quand il reste moins de ce nombre de km */
+export const OIL_ALERT_KM = 1000;
+/** Alerte paiement : quand la date limite est dans moins de ce nombre de jours */
+export const PAYMENT_ALERT_DAYS = 7;
+export const PAYMENT_REPEATS = ["none", "monthly", "yearly"] as const;
 
 /** Formules d'abonnement selon la taille de la flotte (MAD / mois, HT) — à ajuster */
 export const PLANS = [

@@ -3,7 +3,9 @@ import { getDict, type Dict } from "@/lib/i18n";
 import { requireDriver } from "@/lib/auth";
 import type { Trip, Vehicle } from "@/lib/types";
 import { formatDate, formatDateTime } from "@/lib/utils";
-import { setTripStatus, setVehicleStatus } from "./actions";
+import { setOdometer, setTripStatus, setVehicleStatus } from "./actions";
+import { formatKm } from "@/lib/fleet";
+import { t } from "@/lib/i18n";
 import { SubmitButton } from "@/components/ui/client";
 import DriverPhotos from "@/components/dash/DriverPhotos";
 import { driverPhotoUrls } from "@/lib/driver-photos-server";
@@ -111,6 +113,23 @@ export default async function DriverHome({ params }: { params: Promise<{ locale:
         <h2 className="font-bold">{a.upcoming}</h2>
         {upcoming.length === 0 ? <p className="card p-6 text-center text-sm text-slate-500">{a.none}</p>
           : upcoming.map((t) => <TripCard key={t.id} trip={t} vehicle={vOf(t.vehicle_id)} d={d} locale={locale} />)}
+      </section>
+
+      <section className="card p-4">
+        <h2 className="font-bold">{a.odometer}</h2>
+        <p className="mt-1 text-sm text-slate-600">{a.odometerHelp}</p>
+        <form action={setOdometer} className="mt-3 space-y-3">
+          <input type="hidden" name="locale" value={locale} />
+          {myVehicle ? <input type="hidden" name="id" value={myVehicle.id} /> : (
+            <select name="id" required className="input text-lg" aria-label={d.vehicle.plate} defaultValue="">
+              <option value="" disabled>{d.vehicle.plate}</option>
+              {vehicles.map((v) => <option key={v.id} value={v.id}>{v.plate}</option>)}
+            </select>
+          )}
+          {myVehicle?.odometer_km != null && <p className="text-sm text-slate-500">{t(a.odometerNow, { km: formatKm(myVehicle.odometer_km, locale) })}</p>}
+          <input name="km" type="number" inputMode="numeric" min="0" step="1" required placeholder="123456" dir="ltr" className="input text-center text-2xl font-bold tracking-wider" aria-label={a.odometer} />
+          <SubmitButton className="btn w-full bg-slate-900 py-3 text-base text-white hover:bg-slate-800">{a.odometerSave}</SubmitButton>
+        </form>
       </section>
 
       {done.length > 0 && (

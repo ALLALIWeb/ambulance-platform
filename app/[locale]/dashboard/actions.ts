@@ -12,7 +12,8 @@ import type { Driver } from "@/lib/types";
 import { sendPushToUsers } from "@/lib/push";
 import { getDict } from "@/lib/i18n";
 import { formatDateTime } from "@/lib/utils";
-import { isLocale, type Locale, VEHICLE_CATEGORIES, VEHICLE_STATUSES, DOCUMENT_KINDS, TRIP_STATUSES, INVOICE_STATUSES } from "@/lib/constants";
+import { nextDue } from "@/lib/fleet";
+import { isLocale, type Locale, PAYMENT_REPEATS, VEHICLE_CATEGORIES, VEHICLE_STATUSES, DOCUMENT_KINDS, TRIP_STATUSES, INVOICE_STATUSES } from "@/lib/constants";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -43,7 +44,7 @@ function fail(message: string): never {
 // ---------------------------------------------------------------------------
 // Suppression générique (tables whitelistées, RLS garantit la propriété)
 // ---------------------------------------------------------------------------
-const DELETABLE = { vehicles: "vehicules", drivers: "chauffeurs", documents: "documents", trips: "courses", clients: "clients", invoices: "factures" } as const;
+const DELETABLE = { vehicles: "vehicules", drivers: "chauffeurs", documents: "documents", trips: "courses", clients: "clients", invoices: "factures", payments: "paiements" } as const;
 
 export async function deleteRow(f: FormData) {
   const { supabase, company, base } = await ctx(f);
@@ -80,6 +81,7 @@ export async function saveVehicle(f: FormData) {
     category: z.enum(VEHICLE_CATEGORIES).parse(str(f, "category") ?? "transport"),
     status: z.enum(VEHICLE_STATUSES).parse(str(f, "status") ?? "available"),
     notes: str(f, "notes"),
+    ...kmFields(f),
   };
   const id = str(f, "id");
   const q = id ? supabase.from("vehicles").update(row).eq("id", id).eq("company_id", company.id) : supabase.from("vehicles").insert(row);
@@ -87,6 +89,27 @@ export async function saveVehicle(f: FormData) {
   if (error) fail(error.message);
   revalidatePath(`${base}/vehicules`);
   redirect(`${base}/vehicules`);
+}
+
+/** Kilométrage et vidange saisis par la société (champs vides : inchangés). */
+function kmFields(f: FormData) {
+  const km = (k: string) => { const n = num(f, k); return n === null ? undefined : z.number().min(0).max(3_000_000).parse(n); };
+  const odometer = km("odometer_km");
+  const every = num(f, "oil_every_km");
+  return {
+    ...(odometer !== undefined && { odometer_km: odometer, odometer_at: new Date().toISOString(), gps_at: null }),
+    ...(km("oil_last_km") !== undefined && { oil_last_km: km("oil_last_km") }),
+    ...(every !== null && { oil_every_km: z.number().int().min(1000).max(100_000).parse(Math.round(every)) }),
+  };
+}
+
+/** « Vidange faite » : la prochaine est comptée à partir du kilométrage actuel. */
+export async function oilChangeDone(f: FormData) {
+  const { supabase, company, base } = await ctx(f);
+  const id = z.string().uuid().parse(str(f, "id"));
+  const { data } = await supabase.from("vehicles").select("odometer_km").eq("id", id).eq("company_id", company.id).maybeSingle();
+  if (data?.odometer_km != null) await supabase.from("vehicles").update({ oil_last_km: data.odometer_km }).eq("id", id).eq("company_id", company.id);
+  revalidatePath(base, "layout");
 }
 
 export async function setVehicleStatus(f: FormData) {
@@ -428,4 +451,42 @@ export async function createCompany(f: FormData) {
   }
   if (error) fail(error.message);
   redirect(`/${locale}/dashboard`);
+}
+
+// ---------------------------------------------------------------------------
+// Paiements à faire
+// ---------------------------------------------------------------------------
+export async function savePayment(f: FormData) {
+  const { supabase, company, base } = await ctx(f);
+  const amount = num(f, "amount");
+  const row = {
+    company_id: company.id,
+    label: (str(f, "label") ?? fail("label")).slice(0, 120),
+    payee: str(f, "payee")?.slice(0, 120) ?? null,
+    amount: amount === null ? null : z.number().min(0).max(1e9).parse(amount),
+    due_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).parse(str(f, "due_on")),
+    repeat: z.enum(PAYMENT_REPEATS).parse(str(f, "repeat") ?? "none"),
+    notes: str(f, "notes")?.slice(0, 500) ?? null,
+  };
+  const id = str(f, "id");
+  const { error } = id
+    ? await supabase.from("payments").update(row).eq("id", id).eq("company_id", company.id)
+    : await supabase.from("payments").insert(row);
+  if (error) fail(error.message);
+  revalidatePath(base, "layout");
+  redirect(`${base}/paiements`);
+}
+
+/** Marque payé ; un paiement qui se répète crée tout de suite la prochaine échéance. */
+export async function markPaymentPaid(f: FormData) {
+  const { supabase, company, base } = await ctx(f);
+  const id = z.string().uuid().parse(str(f, "id"));
+  const today = new Date().toISOString().slice(0, 10);
+  const { data } = await supabase.from("payments").update({ paid_on: today })
+    .eq("id", id).eq("company_id", company.id).is("paid_on", null).select("*").maybeSingle();
+  const next = data ? nextDue(data.due_on, data.repeat) : null;
+  if (data && next) {
+    await supabase.from("payments").insert({ company_id: company.id, label: data.label, payee: data.payee, amount: data.amount, due_on: next, repeat: data.repeat, notes: data.notes });
+  }
+  revalidatePath(base, "layout");
 }
