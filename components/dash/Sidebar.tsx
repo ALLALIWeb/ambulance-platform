@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import type { Dict } from "@/lib/i18n";
-import { AmbulanceIcon, FileIcon, PinIcon, HomeIcon, MenuIcon, ReceiptIcon, RouteIcon, SettingsIcon, UsersIcon, BuildingIcon } from "../icons";
+import { AmbulanceIcon, FileIcon, PinIcon, HomeIcon, MenuIcon, ReceiptIcon, RouteIcon, SettingsIcon, UsersIcon, BuildingIcon, ClockIcon } from "../icons";
 
 export default function Sidebar({ locale, d, companyName, isAdmin, logout }: { locale: string; d: Dict; companyName: string; isAdmin: boolean; logout: React.ReactNode }) {
   const path = usePathname();
@@ -15,6 +15,7 @@ export default function Sidebar({ locale, d, companyName, isAdmin, logout }: { l
     { href: `${base}/vehicules`, label: d.dash.vehicles, icon: <AmbulanceIcon /> },
     { href: `${base}/chauffeurs`, label: d.dash.drivers, icon: <UsersIcon /> },
     { href: `${base}/documents`, label: d.dash.documents, icon: <FileIcon /> },
+    { href: `${base}/paiements`, label: d.dash.payments, icon: <ClockIcon /> },
     { href: `${base}/courses`, label: d.dash.trips, icon: <RouteIcon /> },
     { href: `${base}/clients`, label: d.dash.clients, icon: <BuildingIcon /> },
     { href: `${base}/factures`, label: d.dash.invoices, icon: <ReceiptIcon /> },

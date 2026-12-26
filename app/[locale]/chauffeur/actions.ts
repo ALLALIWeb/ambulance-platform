@@ -34,3 +34,13 @@ export async function setVehicleStatus(f: FormData) {
   else await supabase.rpc("driver_set_vehicle_status", { p_vehicle: id, p_status: status });
   revalidatePath(`/${locale}/chauffeur`);
 }
+
+/** Relevé du compteur : remplace le kilométrage estimé par le GPS. */
+export async function setOdometer(f: FormData) {
+  const { supabase, locale, driver, demo } = await ctx(f);
+  const id = z.string().uuid().parse(f.get("id"));
+  const km = z.coerce.number().min(0).max(3_000_000).parse(String(f.get("km") ?? "").replace(/[\s.,]/g, ""));
+  const { error } = await supabase.rpc("driver_set_odometer", { p_vehicle: id, p_km: km, p_demo_driver: demo ? driver.id : null });
+  if (error) console.error("[compteur]", error.message);
+  revalidatePath(`/${locale}/chauffeur`);
+}

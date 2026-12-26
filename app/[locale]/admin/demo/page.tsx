@@ -59,6 +59,7 @@ export default async function DemoPage({ params, searchParams }: { params: Promi
         </div>
         <Field label={d.fields.address} name="address" />
         <Field label={t.phone} name="phone" dir="ltr" placeholder="06 00 00 00 01" />
+        <Field label={t.fleet} name="fleet" type="number" min="1" dir="ltr" placeholder="3 – 20" />
         <Field label={d.fields.ice} name="ice" dir="ltr" />
         <Field label={d.fields.rc} name="rc" dir="ltr" />
         <Field label={d.fields.if_number} name="if_number" dir="ltr" />

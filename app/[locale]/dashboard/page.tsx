@@ -2,7 +2,9 @@ import Link from "next/link";
 import { dashCtx } from "@/lib/dash";
 import { t } from "@/lib/i18n";
 import { formatDate, formatMAD, invoiceTotals } from "@/lib/utils";
-import { planForFleet } from "@/lib/constants";
+import { PAYMENT_ALERT_DAYS, planForFleet } from "@/lib/constants";
+import { daysUntil } from "@/lib/utils";
+import { oilState } from "@/lib/fleet";
 import { docState } from "@/components/dash/DocStatus";
 import { AlertIcon, CheckIcon } from "@/components/icons";
 
@@ -13,12 +15,14 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
   const in30 = new Date(now.getTime() + 30 * 86_400_000).toISOString().slice(0, 10);
 
-  const [events, trips, fleet, docs, unpaid] = await Promise.all([
+  const payLimit = new Date(now.getTime() + PAYMENT_ALERT_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const [events, trips, fleet, docs, unpaid, payments] = await Promise.all([
     supabase.from("contact_events").select("kind").eq("company_id", company.id).gte("created_at", since30),
     supabase.from("trips").select("amount").eq("company_id", company.id).eq("status", "done").gte("trip_date", monthStart),
-    supabase.from("vehicles").select("id, status").eq("company_id", company.id),
+    supabase.from("vehicles").select("id, plate, status, odometer_km, oil_every_km, oil_last_km").eq("company_id", company.id).order("plate"),
     supabase.from("documents").select("id, kind, expires_on, vehicles(plate), drivers(full_name)").eq("company_id", company.id).not("expires_on", "is", null).lte("expires_on", in30).order("expires_on"),
     supabase.from("invoices").select("tva_rate, invoice_items(quantity, unit_price)").eq("company_id", company.id).eq("kind", "invoice").eq("status", "sent"),
+    supabase.from("payments").select("id, label, payee, amount, due_on").eq("company_id", company.id).is("paid_on", null).lte("due_on", payLimit).order("due_on"),
   ]);
 
   const calls = events.data?.filter((e) => e.kind === "call").length ?? 0;
@@ -41,7 +45,35 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
   ];
 
   type DocRow = { id: string; kind: string; expires_on: string; vehicles: { plate: string } | null; drivers: { full_name: string } | null };
-  const alerts = (docs.data as unknown as DocRow[]) ?? [];
+  // Une seule liste d'alertes, la plus urgente d'abord : documents, vidanges, paiements.
+  type Alert = { key: string; title: string; sub: string; badge: string; late: boolean; href: string; rank: number };
+  const alerts: Alert[] = [
+    ...((docs.data as unknown as DocRow[]) ?? []).map((a) => {
+      const { n } = docState(a.expires_on);
+      return {
+        key: `d${a.id}`, title: d.doc[`k_${a.kind}` as keyof typeof d.doc], sub: `${a.vehicles?.plate ?? a.drivers?.full_name ?? ""} · ${formatDate(a.expires_on, locale)}`,
+        badge: n! < 0 ? t(d.dash.expiredSince, { n: -n! }) : n === 0 ? d.dash.expiresToday : t(d.dash.expiresIn, { n: n! }),
+        late: n! < 0, href: `/${locale}/dashboard/documents?edit=${a.id}`, rank: n!,
+      };
+    }),
+    ...(fleet.data ?? []).flatMap((v) => {
+      const o = oilState(v);
+      if (o.state !== "due" && o.state !== "soon") return [];
+      return [{
+        key: `o${v.id}`, title: d.vehicle.oil, sub: v.plate,
+        badge: o.left! <= 0 ? t(d.dash.oilLate, { n: (-o.left!).toLocaleString("fr-FR") }) : t(d.dash.oilLeft, { n: o.left!.toLocaleString("fr-FR") }),
+        late: o.left! <= 0, href: `/${locale}/dashboard/vehicules`, rank: Math.floor(o.left! / 100),
+      }];
+    }),
+    ...(payments.data ?? []).map((p) => {
+      const n = daysUntil(p.due_on) ?? 0;
+      return {
+        key: `p${p.id}`, title: p.label, sub: [p.payee, p.amount != null ? formatMAD(p.amount, locale) : null, formatDate(p.due_on, locale)].filter(Boolean).join(" · "),
+        badge: n < 0 ? t(d.dash.payLate, { n: -n }) : n === 0 ? d.dash.payToday : t(d.dash.payIn, { n }),
+        late: n < 0, href: `/${locale}/dashboard/paiements`, rank: n,
+      };
+    }),
+  ].sort((a, b) => a.rank - b.rank);
 
   return (
     <div className="space-y-8">
@@ -63,19 +95,15 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
             <p className="mt-4 flex items-center gap-2 text-sm text-emerald-700"><CheckIcon className="h-4 w-4" />{d.dash.noAlerts}</p>
           ) : (
             <ul className="mt-4 divide-y divide-slate-100">
-              {alerts.map((a) => {
-                const { n } = docState(a.expires_on);
-                const label = n! < 0 ? t(d.dash.expiredSince, { n: -n! }) : n === 0 ? d.dash.expiresToday : t(d.dash.expiresIn, { n: n! });
-                return (
-                  <li key={a.id} className="flex items-center justify-between gap-3 py-3 text-sm">
-                    <div>
-                      <div className="font-medium">{d.doc[`k_${a.kind}` as keyof typeof d.doc]}</div>
-                      <div className="text-slate-500">{a.vehicles?.plate ?? a.drivers?.full_name} · {formatDate(a.expires_on, locale)}</div>
-                    </div>
-                    <Link href={`/${locale}/dashboard/documents?edit=${a.id}`} className={`badge ${n! < 0 ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-800"}`}>{label}</Link>
-                  </li>
-                );
-              })}
+              {alerts.map((a) => (
+                <li key={a.key} className="flex items-center justify-between gap-3 py-3 text-sm">
+                  <div>
+                    <div className="font-medium">{a.title}</div>
+                    <div className="text-slate-500" dir="auto">{a.sub}</div>
+                  </div>
+                  <Link href={a.href} className={`badge shrink-0 ${a.late ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-800"}`}>{a.badge}</Link>
+                </li>
+              ))}
             </ul>
           )}
         </section>

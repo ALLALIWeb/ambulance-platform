@@ -42,7 +42,8 @@ export async function createDemoCompany(f: FormData) {
     redirect(`${page}?err=1`);
   }
   try {
-    await seedDemoActivity(data.id, city.name_fr, n);
+    const fleet = Number(f.get("fleet"));
+    await seedDemoActivity(data.id, city.name_fr, n, Number.isInteger(fleet) && fleet >= 1 && fleet <= 20 ? fleet : undefined);
   } catch (e) {
     console.error("[demo]", e);
     await supabase.from("companies").delete().eq("id", data.id).eq("is_demo", true);
