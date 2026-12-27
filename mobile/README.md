@@ -11,8 +11,15 @@ Application Capacitor qui ouvre la plateforme en ligne : **le même code que le 
 - Android : Android Studio · iOS : un Mac avec Xcode (ou un service de build cloud comme Codemagic)
 - Comptes : Google Play Console (25 $ une fois) · Apple Developer (99 $ / an)
 
-## 1. Configurer l'adresse du site
-Dans `capacitor.config.ts`, remplacez `https://www.exemple.ma` par votre domaine (ou utilisez `APP_URL=https://... npx cap sync`).
+## APK de test (sans rien installer)
+GitHub compile l'application tout seul (fichier `.github/workflows/android-apk.yml`) à chaque changement dans `mobile/`, ou à la demande : onglet **Actions** → *Application Android (APK de test)* → **Run workflow**. L'APK est dans **Artifacts** en bas de la page du build (fichier zip à décompresser, puis installer `app-debug.apk` sur le téléphone en autorisant les « sources inconnues »).
+
+L'application ouvre le site en ligne : il n'y a rien à recompiler quand le site change, chaque mise à jour du site est tout de suite dans l'application. On ne recompile que si on change `mobile/` (nom, icône, permissions, Firebase).
+
+Sans Firebase, l'application marche normalement, mais sans notifications push (elle ne les demande pas). Avec le secret `GOOGLE_SERVICES_JSON` (contenu du fichier `google-services.json`) dans *Settings → Secrets and variables → Actions*, l'APK compilé par GitHub a les notifications.
+
+## 1. Adresse du site
+L'application ouvre `https://www.ambulances.ma/fr/connexion`. Pour une autre adresse : `APP_URL=https://... npx cap sync`.
 Changez aussi `appId` si vous voulez un autre identifiant (ex. `ma.votremarque.pro`) **avant** la première publication.
 
 ```bash

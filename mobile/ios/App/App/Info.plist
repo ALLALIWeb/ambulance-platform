@@ -46,6 +46,12 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Votre position sert à calculer le kilométrage des courses et à afficher les ambulances sur la carte.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>L'appareil photo sert à photographier les documents (carte grise, assurance, permis, bon de commande).</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Vos photos servent à joindre les documents de l'ambulance et du chauffeur.</string>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
 </dict>
