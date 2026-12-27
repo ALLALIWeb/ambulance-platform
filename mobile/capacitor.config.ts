@@ -5,9 +5,9 @@ import type { CapacitorConfig } from "@capacitor/cli";
  * toute mise à jour du site est immédiatement dans l'application, sans republier sur les stores.
  * Les fonctions natives (notifications push, bouton retour) passent par le pont Capacitor.
  *
- * ➜ Remplacez APP_URL par votre domaine de production avant de compiler.
+ * Adresse de production : https://www.ambulances.ma (modifiable avec APP_URL=... npx cap sync).
  */
-const APP_URL = process.env.APP_URL ?? "https://www.exemple.ma";
+const APP_URL = process.env.APP_URL ?? "https://www.ambulances.ma";
 const host = new URL(APP_URL).hostname;
 
 const config: CapacitorConfig = {
@@ -16,7 +16,7 @@ const config: CapacitorConfig = {
   webDir: "www",
   server: {
     url: `${APP_URL}/fr/connexion`,
-    allowNavigation: [host, `*.${host.replace(/^www\./, "")}`, "*.supabase.co"],
+    allowNavigation: [host, host.replace(/^www\./, ""), `*.${host.replace(/^www\./, "")}`, "*.supabase.co"],
     cleartext: false,
   },
   android: { allowMixedContent: false },

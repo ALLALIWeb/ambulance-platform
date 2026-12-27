@@ -1,14 +1,24 @@
 "use client";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 
 /**
  * Actif uniquement dans l'application Android / iOS (Capacitor).
  * - demande l'autorisation des notifications et enregistre le jeton FCM
  * - ouvre la bonne page au toucher d'une notification
  * - bouton retour Android
+ *
+ * Sur Android, PushNotifications.register() ferme l'application si Firebase (google-services.json)
+ * n'est pas configuré : on demande d'abord à l'application (plugin AmbulanceApp) si c'est le cas.
  */
+const AmbulanceApp = registerPlugin<{ pushStatus(): Promise<{ ready: boolean }> }>("AmbulanceApp");
+
+async function pushReady() {
+  if (Capacitor.getPlatform() !== "android") return true;
+  return AmbulanceApp.pushStatus().then((r) => r.ready === true, () => false);
+}
+
 export default function NativeBridge() {
   const router = useRouter();
   useEffect(() => {
@@ -36,6 +46,7 @@ export default function NativeBridge() {
         }),
       ]);
       cleanup = () => subs.forEach((s) => s.remove());
+      if (!(await pushReady())) return;
       if (Capacitor.getPlatform() === "android") {
         await PushNotifications.createChannel({ id: "default", name: "Notifications", importance: 5, sound: "default" }).catch(() => {});
       }
