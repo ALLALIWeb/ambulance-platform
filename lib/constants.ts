@@ -42,14 +42,41 @@ export const OIL_ALERT_KM = 1000;
 export const PAYMENT_ALERT_DAYS = 7;
 export const PAYMENT_REPEATS = ["none", "monthly", "yearly"] as const;
 
-/** Formules d'abonnement selon la taille de la flotte (MAD / mois, HT) — à ajuster */
+/**
+ * Formules d'abonnement selon le nombre d'ambulances (MAD / mois, HT).
+ * Gratuit : 1 ambulance, l'essentiel (courses, chauffeur, documents, alertes).
+ * Pro 2-5 : 399 DH. Flotte 6-10 : 690 DH. Grand : plus de 10, 79 DH par ambulance.
+ * Factures automatiques et statistiques : seulement dans les formules payantes.
+ */
 export const PLANS = [
-  { id: "small", min: 0, max: 3, price: 300 },
-  { id: "medium", min: 4, max: 8, price: 600 },
-  { id: "large", min: 9, max: Infinity, price: 1000 },
+  { id: "free", min: 0, max: 1, price: 0, perVehicle: 0 },
+  { id: "pro", min: 2, max: 5, price: 399, perVehicle: 0 },
+  { id: "flotte", min: 6, max: 10, price: 690, perVehicle: 0 },
+  { id: "grand", min: 11, max: Infinity, price: 0, perVehicle: 79 },
 ] as const;
+export type PlanId = (typeof PLANS)[number]["id"];
+/** Mise en avant dans l'annuaire : inchangée, pas encore décidée dans le nouveau modèle. */
 export const FEATURED_PRICE = 500;
 
 export function planForFleet(count: number) {
-  return PLANS.find((p) => count >= p.min && count <= p.max) ?? PLANS[PLANS.length - 1];
+  const p = PLANS.find((x) => count >= x.min && count <= x.max) ?? PLANS[PLANS.length - 1];
+  return { id: p.id as PlanId, price: p.perVehicle ? p.perVehicle * count : p.price, paid: p.id !== "free" };
 }
+
+// ---------------------------------------------------------------------------
+// V1 pilote : types de transport, équipe, problèmes, documents obligatoires
+// ---------------------------------------------------------------------------
+/** location = contrat de location, direct = particulier payé cash, convention = hôpital / clinique, assistance = assurance */
+export const AGREEMENTS = ["direct", "location", "convention", "assistance"] as const;
+export const CONTRACT_KINDS = ["location", "convention", "assistance"] as const;
+export const CLIENT_KINDS = ["particulier", "entreprise", "hopital", "assurance"] as const;
+/** site = client venu par ambulances.ma, own = client de la société */
+export const TRIP_SOURCES = ["site", "own"] as const;
+export const PROBLEM_KINDS = ["panne", "accident", "manque", "autre"] as const;
+export const MEMBER_ROLES = ["admin", "dispatcher", "accountant"] as const;
+export type MemberRole = (typeof MEMBER_ROLES)[number];
+export const PAYMENT_CATEGORIES = ["carburant", "entretien", "fournisseur", "loyer", "salaire", "cnss", "credit", "autre"] as const;
+/** Sans ces documents (valides), une nouvelle ambulance ne peut ni partir en course ni passer en ligne. */
+export const REQUIRED_VEHICLE_DOCS = ["carte_grise", "assurance", "autorisation_transport", "visite_technique"] as const;
+/** Documents dont la date d'expiration est obligatoire (alerte avant la fin). */
+export const EXPIRING_DOC_KINDS = ["assurance", "visite_technique", "vignette", "autorisation_transport", "permis", "carte_professionnelle"] as const;

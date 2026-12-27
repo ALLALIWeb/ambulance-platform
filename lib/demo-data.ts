@@ -33,40 +33,74 @@ export async function seedDemoActivity(companyId: string, city: string, seed: nu
   const nd = Math.max(3, Math.min(n, first.length));
   const drivers = await add("drivers", first.slice(0, nd).map((name, i) => ({
     ...c, full_name: `${name} ${"BEKMRT"[i % 6]}. (démo)`, phone: demoPhone(seed * 100 + 10 + i), cin: `DEMO${seed}${i + 1}`, active: true,
+    default_vehicle_id: vehicles[i % n],
   })));
-  const clients = await add("clients", ["Clinique Démo", "Centre de dialyse Démo", "Assurance Démo", "Famille Exemple"].map((name, i) => ({
-    ...c, name, phone: demoPhone(seed * 100 + 20 + i), address: city,
-  })));
-  // Assurance, visite technique et vignette (taxe annuelle) pour chaque ambulance ; quelques-unes à renouveler.
-  const soon: Record<string, number> = { "0assurance": 6, "1visite_technique": -3, "2vignette": 5, "3assurance": 12, "4visite_technique": 20 };
+  // Types de client : hôpital / clinique (convention), assurance, particulier (cash), entreprise (location).
+  const clientRows: [string, string][] = [["Clinique Démo", "hopital"], ["Centre de dialyse Démo", "hopital"], ["Assurance Démo", "assurance"], ["Famille Exemple", "particulier"], ["Société Démo (location)", "entreprise"]];
+  const clients = await add("clients", clientRows.map(([name, kind], i) => ({ ...c, name, kind, phone: demoPhone(seed * 100 + 20 + i), address: city })));
+  const contracts = await add("contracts", [
+    // Mêmes colonnes sur chaque ligne : une colonne absente serait envoyée vide (null), pas avec sa valeur par défaut.
+    { client_id: clients[0], kind: "convention", reference: "CONV-DEMO-1", starts_on: date(-200), ends_on: null, monthly_amount: null, vehicle_id: null },
+    { client_id: clients[1], kind: "convention", reference: "CONV-DEMO-2", starts_on: date(-120), ends_on: null, monthly_amount: null, vehicle_id: null },
+    { client_id: clients[2], kind: "assistance", reference: "ASSIST-DEMO", starts_on: date(-300), ends_on: null, monthly_amount: null, vehicle_id: null },
+    { client_id: clients[4], kind: "location", reference: "LOC-DEMO", starts_on: date(-60), ends_on: date(305), monthly_amount: 12000, vehicle_id: vehicles[n - 1] },
+  ].map((x) => ({ ...c, ...x, with_driver: true, active: true })));
+  const { error: orderError } = await db.rpc("contract_order", { p_contract: contracts[3] });
+  if (orderError) throw new Error(`bon de commande : ${orderError.message}`);
+  // Documents obligatoires (carte grise, assurance, autorisation, visite technique) + vignette, tous valides au départ :
+  // sans eux une ambulance ne peut pas partir en course. Quelques-uns passent ensuite « à renouveler ».
   await add("documents", [
-    ...vehicles.flatMap((vehicle_id, i) => (["assurance", "visite_technique", "vignette"] as const).map((kind, k) => ({
+    ...vehicles.flatMap((vehicle_id, i) => (["carte_grise", "assurance", "autorisation_transport", "visite_technique", "vignette"] as const).map((kind, k) => ({
       ...c, vehicle_id, driver_id: null, kind, reference: `DEMO-${i + 1}${k + 1}`,
-      expires_on: date(soon[`${i}${kind}`] ?? (kind === "vignette" ? 370 : 60 + ((i * 47 + k * 83) % 280))),
+      expires_on: kind === "carte_grise" ? null : date(kind === "vignette" ? 370 : 60 + ((i * 47 + k * 83) % 280)),
     }))),
-    { ...c, vehicle_id: vehicles[2 % n], driver_id: null, kind: "autorisation_transport", reference: "DEMO-AT", expires_on: date(240) },
     { ...c, vehicle_id: null, driver_id: drivers[0], kind: "permis", reference: "DEMO-P1", expires_on: date(400) },
     { ...c, vehicle_id: null, driver_id: drivers[1], kind: "carte_professionnelle", reference: "DEMO-P2", expires_on: date(12) },
   ]);
-  // Paiements à faire : fournisseurs, loyer, CNSS, salaires, crédit.
+  // Paiements à faire et payés : fournisseurs, loyer, CNSS, salaires, crédit, carburant et entretien par ambulance.
   await add("payments", [
-    { label: "Oxygène médical", payee: "Fournisseur oxygène (démo)", amount: 1800, due_on: date(3), repeat: "monthly" },
-    { label: "Loyer du garage", payee: "Propriétaire (démo)", amount: 4500, due_on: date(5), repeat: "monthly" },
-    { label: "CNSS", payee: "CNSS", amount: 6200, due_on: date(-2), repeat: "monthly" },
-    { label: "Salaires des chauffeurs", payee: null, amount: nd * 3500, due_on: date(8), repeat: "monthly" },
-    { label: "Crédit ambulance", payee: "Banque (démo)", amount: 5200, due_on: date(15), repeat: "monthly" },
-    { label: "Réparation carrosserie", payee: "Garage (démo)", amount: 2300, due_on: date(20), repeat: "none" },
-    { label: "Carburant", payee: "Station (démo)", amount: 3900, due_on: date(-10), repeat: "none", paid_on: date(-11) },
-  ].map((x) => ({ ...c, ...x })));
-  const legs = [["Domicile du patient", "Centre de dialyse Démo"], ["Clinique Démo", "Hôpital Démo"], ["Hôpital Démo", "Domicile du patient"], ["Aéroport", "Clinique Démo"]];
-  const trip = (day: number, i: number, status: string) => ({
-    ...c, vehicle_id: vehicles[i % n], driver_id: drivers[i % nd], client_id: clients[i % 4], trip_date: iso(day, 7 + (i % 11)),
-    pickup: `${legs[i % 4][0]}, ${city}`, dropoff: `${legs[i % 4][1]}, ${city}`, distance_km: 5 + ((i * 7) % 40), amount: 250 + ((i * 50) % 600), status,
-    contact_name: "Patient Démo", contact_phone: null, started_at: status === "planned" ? null : iso(day, 7 + (i % 11)), finished_at: status === "done" ? iso(day, 8 + (i % 11)) : null,
-  });
-  await add("trips", [
+    { label: "Oxygène médical", payee: "Fournisseur oxygène (démo)", amount: 1800, due_on: date(3), repeat: "monthly", category: "fournisseur" },
+    { label: "Loyer du garage", payee: "Propriétaire (démo)", amount: 4500, due_on: date(5), repeat: "monthly", category: "loyer" },
+    { label: "CNSS", payee: "CNSS", amount: 6200, due_on: date(-2), repeat: "monthly", category: "cnss" },
+    { label: "Salaires des chauffeurs", payee: null, amount: nd * 3500, due_on: date(8), repeat: "monthly", category: "salaire" },
+    { label: "Crédit ambulance", payee: "Banque (démo)", amount: 5200, due_on: date(15), repeat: "monthly", category: "credit" },
+    { label: "Réparation carrosserie", payee: "Garage (démo)", amount: 2300, due_on: date(20), repeat: "none", category: "entretien", vehicle_id: vehicles[3 % n] },
+    ...vehicles.map((vehicle_id, i) => ({ label: "Carburant", payee: "Station (démo)", amount: 900 + ((i * 230) % 700), due_on: date(-1 - i), repeat: "none", paid_on: date(-1 - i), category: "carburant", vehicle_id })),
+    { label: "Vidange et filtres", payee: "Garage (démo)", amount: 650, due_on: date(-4), repeat: "none", paid_on: date(-4), category: "entretien", vehicle_id: vehicles[1 % n] },
+  ].map((x) => ({ ...c, paid_on: null, vehicle_id: null, ...x })));
+  const legs = [["Domicile du patient", "Clinique Démo"], ["Domicile du patient", "Centre de dialyse Démo"], ["Lieu de l'accident", "Hôpital Démo"], ["Hôpital Démo", "Domicile du patient"]];
+  // Client i % 4 : convention clinique, convention dialyse, assurance (avec prise en charge), particulier payé cash.
+  const agreementOf = ["convention", "convention", "assistance", "direct"];
+  const trip = (day: number, i: number, status: string) => {
+    const k = i % 4;
+    return {
+      ...c, vehicle_id: vehicles[i % n], driver_id: drivers[i % nd], client_id: clients[k], trip_date: iso(day, 7 + (i % 11)),
+      pickup: `${legs[k][0]}, ${city}`, dropoff: `${legs[k][1]}, ${city}`, distance_km: 5 + ((i * 7) % 40), amount: 250 + ((i * 50) % 600), status,
+      contact_name: "Patient Démo", contact_phone: null, started_at: status === "planned" ? null : iso(day, 7 + (i % 11)), finished_at: status === "done" ? iso(day, 8 + (i % 11)) : null,
+      agreement: agreementOf[k], contract_id: k < 3 ? contracts[k] : null, source: i % 3 === 0 ? "site" : "own",
+      pec_number: k === 2 && i % 5 !== 0 ? `PEC-${seed}${String(i).padStart(3, "0")}` : null,
+      cash_amount: k === 3 && status === "done" ? 250 + ((i * 50) % 600) : null, cash_received_at: k === 3 && status === "done" ? iso(day, 9 + (i % 11)) : null,
+      created_by_driver: k === 3 && i % 2 === 1,
+    };
+  };
+  const tripIds = await add("trips", [
     ...Array.from({ length: Math.max(24 + seed * 3, n * 9) }, (_, i) => trip(-1 - (i % 28), i, "done")),
     trip(0, 0, "in_progress"), trip(1, 3, "planned"), trip(1, 1, "planned"), trip(2, 2, "planned"), trip(2, 6, "planned"),
+  ]);
+  // Quelques documents à renouveler bientôt, et une ambulance libre bloquée (visite technique expirée) pour montrer la règle.
+  const planned = new Set([0, 3, 1, 2, 6].map((i) => i % n));
+  const blocked = [...Array(n).keys()].reverse().find((i) => !planned.has(i) && i !== n - 1);
+  const soonDocs: [number, string, number][] = [[0, "assurance", 6], [1 % n, "vignette", 5], [2 % n, "visite_technique", 12]];
+  if (blocked !== undefined) soonDocs.push([blocked, "visite_technique", -3]);
+  for (const [i, kind, days] of soonDocs) {
+    const { error } = await db.from("documents").update({ expires_on: date(days) }).eq("vehicle_id", vehicles[i]).eq("kind", kind);
+    if (error) throw new Error(`documents : ${error.message}`);
+  }
+  // Un problème signalé par un chauffeur et des notifications, comme le responsable les reçoit.
+  await add("driver_problems", [{ ...c, driver_id: drivers[1 % nd], vehicle_id: vehicles[3 % n], kind: "panne", note: "Voyant moteur allumé, bruit au freinage (démo)" }]);
+  await add("notifications", [
+    { ...c, kind: "driver_trip", title: `Nouvelle course : ${first[1]} (démo) · DÉMO-${seed}2`, body: `Domicile du patient → Clinique Démo · 400 DH`, link: `/dashboard/courses?edit=${tripIds[1]}` },
+    { ...c, kind: "problem", title: `Panne : ${first[1]} (démo) · DÉMO-${seed}${(3 % n) + 1}`, body: "Voyant moteur allumé, bruit au freinage (démo)", link: "/dashboard" },
   ]);
   const year = new Date().getFullYear();
   const names = ["Clinique Démo", "Centre de dialyse Démo", "Assurance Démo", "Clinique Démo"];

@@ -11,7 +11,7 @@ const fmtDate = (d: string | null) => (d ? new Date(d + "T00:00:00").toLocaleDat
 /** Document A4 imprimable (toujours en français, usage courant au Maroc) */
 export default function InvoiceDocument({ company, invoice, items }: { company: Company; invoice: Invoice; items: InvoiceItem[] }) {
   const { ht, tva, ttc } = invoiceTotals(items, invoice.tva_rate);
-  const title = invoice.kind === "quote" ? "DEVIS" : "FACTURE";
+  const title = { quote: "DEVIS", order: "BON DE COMMANDE", statement: "RELEVÉ DES TRANSPORTS", invoice: "FACTURE" }[invoice.kind] ?? "FACTURE";
   const legal = [
     company.ice && `ICE : ${company.ice}`, company.rc && `RC : ${company.rc}`, company.if_number && `IF : ${company.if_number}`,
     company.patente && `Patente : ${company.patente}`, company.cnss && `CNSS : ${company.cnss}`,
@@ -73,7 +73,7 @@ export default function InvoiceDocument({ company, invoice, items }: { company: 
       </section>
 
       <p className="mt-6">
-        Arrêté{invoice.kind === "quote" ? " le présent devis" : "e la présente facture"} à la somme de : <strong>{amountInFrenchWords(Math.round(ttc * 100) / 100)} TTC</strong>.
+        Arrêté{{ quote: " le présent devis", order: " le présent bon de commande", statement: " le présent relevé", invoice: "e la présente facture" }[invoice.kind] ?? "e la présente facture"} à la somme de : <strong>{amountInFrenchWords(Math.round(ttc * 100) / 100)} TTC</strong>.
       </p>
       {invoice.payment_method && <p className="mt-2">Mode de paiement : {invoice.payment_method}</p>}
       {invoice.notes && <p className="mt-2 whitespace-pre-line">{invoice.notes}</p>}

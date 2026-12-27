@@ -10,7 +10,7 @@ import { PrinterIcon } from "@/components/icons";
 
 export default async function InvoicePage({ params }: { params: Promise<{ locale: string; id: string }> }) {
   const p = await params;
-  const { locale, d, supabase, company } = await dashCtx(Promise.resolve(p));
+  const { locale, d, supabase, company } = await dashCtx(Promise.resolve(p), "account");
   const { data } = await supabase.from("invoices").select("*, invoice_items(*)").eq("id", p.id).eq("company_id", company.id).maybeSingle();
   if (!data) notFound();
   const { invoice_items, ...invoice } = data as Invoice & { invoice_items: InvoiceItem[] };
@@ -18,6 +18,9 @@ export default async function InvoicePage({ params }: { params: Promise<{ locale
   const t = d.invoice;
   const base = `/${locale}/dashboard/factures`;
   const nextStatuses = invoice.kind === "invoice" ? (["draft", "sent", "paid", "cancelled"] as const) : (["draft", "sent", "accepted", "cancelled"] as const);
+  const { data: linked } = invoice.contract_id && invoice.period
+    ? await supabase.from("invoices").select("id, number, kind").eq("company_id", company.id).eq("contract_id", invoice.contract_id).eq("period", invoice.period).neq("id", invoice.id)
+    : { data: [] as { id: string; number: string; kind: string }[] };
 
   return (
     <>
@@ -44,6 +47,11 @@ export default async function InvoicePage({ params }: { params: Promise<{ locale
           <PrintButton><PrinterIcon className="h-4 w-4" />{t.print}</PrintButton>
         </div>
       </div>
+      {(linked ?? []).length > 0 && (
+        <div className="no-print mb-4 flex flex-wrap gap-2 text-sm">
+          {(linked ?? []).map((x) => <Link key={x.id} href={`${base}/${x.id}`} className="badge bg-violet-100 px-3 py-1.5 text-violet-700" dir="ltr">{x.kind === "statement" ? d.v1.statement : t.invoice} {x.number}</Link>)}
+        </div>
+      )}
       <InvoiceDocument company={company} invoice={invoice} items={items} />
       {invoice.status === "draft" && (
         <div className="no-print mt-4 text-end"><DeleteForm table="invoices" id={invoice.id} locale={locale} d={d} /></div>

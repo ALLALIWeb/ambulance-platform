@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { sniffDocument } from "@/lib/file-type";
 import { z } from "zod";
-import { requireCompany } from "@/lib/auth";
+import { requireCompany, type Need } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { normalizePhone, phoneToLoginEmail } from "@/lib/phone-login";
 import { driverPhotoPaths } from "@/lib/driver-photos-server";
@@ -13,7 +13,7 @@ import { sendPushToUsers } from "@/lib/push";
 import { getDict } from "@/lib/i18n";
 import { formatDateTime } from "@/lib/utils";
 import { nextDue } from "@/lib/fleet";
-import { isLocale, type Locale, PAYMENT_REPEATS, VEHICLE_CATEGORIES, VEHICLE_STATUSES, DOCUMENT_KINDS, TRIP_STATUSES, INVOICE_STATUSES } from "@/lib/constants";
+import { isLocale, type Locale, PAYMENT_REPEATS, VEHICLE_CATEGORIES, VEHICLE_STATUSES, DOCUMENT_KINDS, TRIP_STATUSES, INVOICE_STATUSES, AGREEMENTS, TRIP_SOURCES, CLIENT_KINDS, CONTRACT_KINDS, PAYMENT_CATEGORIES, MEMBER_ROLES, EXPIRING_DOC_KINDS, planForFleet } from "@/lib/constants";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -32,11 +32,12 @@ const loc = (f: FormData): Locale => {
   const l = String(f.get("locale"));
   return isLocale(l) ? l : "fr";
 };
-async function ctx(f: FormData) {
+async function ctx(f: FormData, need: Need = "admin") {
   const locale = loc(f);
-  const { supabase, company } = await requireCompany(locale);
-  return { locale, supabase, company, base: `/${locale}/dashboard` };
+  const { supabase, company, access, user } = await requireCompany(locale, need);
+  return { locale, supabase, company, access, user, base: `/${locale}/dashboard` };
 }
+const uuidOrNull = (v: string | null) => (v && z.string().uuid().safeParse(v).success ? v : null);
 function fail(message: string): never {
   throw new Error(message);
 }
@@ -44,19 +45,20 @@ function fail(message: string): never {
 // ---------------------------------------------------------------------------
 // Suppression générique (tables whitelistées, RLS garantit la propriété)
 // ---------------------------------------------------------------------------
-const DELETABLE = { vehicles: "vehicules", drivers: "chauffeurs", documents: "documents", trips: "courses", clients: "clients", invoices: "factures", payments: "paiements" } as const;
+const DELETABLE = { vehicles: "vehicules", drivers: "chauffeurs", documents: "documents", trips: "courses", clients: "clients", invoices: "factures", payments: "paiements", contracts: "contrats" } as const;
+const DELETE_NEED: Record<keyof typeof DELETABLE, Need> = { vehicles: "admin", drivers: "admin", documents: "admin", trips: "dispatch", clients: "any", invoices: "account", payments: "account", contracts: "account" };
 
 export async function deleteRow(f: FormData) {
-  const { supabase, company, base } = await ctx(f);
   const table = String(f.get("table")) as keyof typeof DELETABLE;
   if (!(table in DELETABLE)) fail("table");
+  const { supabase, company, base } = await ctx(f, DELETE_NEED[table]);
   const id = String(f.get("id"));
   if (table === "drivers") {
     const { data } = await supabase.from("drivers").select("*").eq("id", id).eq("company_id", company.id).maybeSingle();
     const photos = data ? Object.values(driverPhotoPaths(data as Driver)) : [];
     if (photos.length) await supabase.storage.from("documents").remove(photos);
-    if (data?.user_id) await assertDriverAccount(data.user_id);
-    if (data?.user_id) await createAdminClient().auth.admin.deleteUser(data.user_id);
+    // Compte chauffeur seul : supprimé. Responsable ou membre d'équipe qui conduit : seulement délié (la fiche part, le compte reste).
+    if (data?.user_id && (await isDriverAccount(data.user_id))) await createAdminClient().auth.admin.deleteUser(data.user_id);
   }
   if (table === "documents") {
     const { data } = await supabase.from("documents").select("file_path").eq("id", id).eq("company_id", company.id).maybeSingle();
@@ -131,6 +133,7 @@ export async function saveDriver(f: FormData) {
     phone: str(f, "phone"),
     cin: str(f, "cin"),
     active: f.get("active") === "on",
+    default_vehicle_id: uuidOrNull(str(f, "default_vehicle_id")),
   };
   const id = str(f, "id");
   const { error } = id
@@ -147,9 +150,12 @@ export async function saveDriver(f: FormData) {
  * Vérifie que le compte lié est bien un compte chauffeur avant toute action service-role :
  * drivers.user_id est modifiable par la société, il ne suffit donc pas à prouver quoi que ce soit.
  */
-async function assertDriverAccount(userId: string) {
+async function isDriverAccount(userId: string) {
   const { data } = await createAdminClient().from("profiles").select("role").eq("id", userId).maybeSingle();
-  if (data?.role !== "driver") fail("forbidden");
+  return data?.role === "driver";
+}
+async function assertDriverAccount(userId: string) {
+  if (!(await isDriverAccount(userId))) fail("forbidden");
 }
 
 export async function createDriverAccess(f: FormData) {
@@ -226,6 +232,8 @@ export async function saveDocument(f: FormData) {
     notes: str(f, "notes"),
     last_alert_at: null,
   };
+  // Assurance, visite technique, autorisation… : sans date de fin, aucune alerte ne pourrait partir.
+  if ((EXPIRING_DOC_KINDS as readonly string[]).includes(String(row.kind)) && !row.expires_on) redirect(`${base}/documents?err=expiry&${type === "v" ? "vehicle" : "driver"}=${ownerId}`);
   const file = f.get("file");
   if (file instanceof File && file.size > 0) {
     if (file.size > 5 * 1024 * 1024) fail("file too large");
@@ -254,9 +262,10 @@ export async function saveDocument(f: FormData) {
 // Clients
 // ---------------------------------------------------------------------------
 export async function saveClient(f: FormData) {
-  const { supabase, company, base } = await ctx(f);
+  const { supabase, company, base } = await ctx(f, "any");
   const row = {
     company_id: company.id,
+    kind: z.enum(CLIENT_KINDS).parse(str(f, "kind") ?? "particulier"),
     name: str(f, "name") ?? fail("name"),
     phone: str(f, "phone"),
     email: str(f, "email"),
@@ -276,7 +285,7 @@ export async function saveClient(f: FormData) {
 // Courses
 // ---------------------------------------------------------------------------
 export async function saveTrip(f: FormData) {
-  const { supabase, company, base, locale } = await ctx(f);
+  const { supabase, company, base, locale } = await ctx(f, "dispatch");
   const date = str(f, "trip_date");
   const row = {
     company_id: company.id,
@@ -292,6 +301,10 @@ export async function saveTrip(f: FormData) {
     notes: str(f, "notes"),
     contact_name: str(f, "contact_name"),
     contact_phone: str(f, "contact_phone"),
+    agreement: z.enum(AGREEMENTS).parse(str(f, "agreement") ?? "direct"),
+    contract_id: uuidOrNull(str(f, "contract_id")),
+    source: str(f, "source") ? z.enum(TRIP_SOURCES).parse(str(f, "source")) : null,
+    pec_number: str(f, "pec_number")?.slice(0, 60) ?? null,
   };
   const id = str(f, "id");
   let previousDriver: string | null = null;
@@ -302,6 +315,8 @@ export async function saveTrip(f: FormData) {
   const { error } = id
     ? await supabase.from("trips").update(row).eq("id", id).eq("company_id", company.id)
     : await supabase.from("trips").insert(row);
+  // Ambulance sans ses documents obligatoires : on revient au formulaire avec le message.
+  if (error?.message.includes("vehicle_docs_missing")) redirect(`${base}/courses?${id ? `edit=${id}` : "new=1"}&err=docs`);
   if (error) fail(error.message);
 
   // Notification au chauffeur quand une course planifiée lui est (ré)assignée
@@ -331,9 +346,9 @@ const Item = z.object({
 });
 
 export async function saveInvoice(f: FormData) {
-  const { supabase, company, base } = await ctx(f);
+  const { supabase, company, base } = await ctx(f, "account");
   const items = z.array(Item).min(1).parse(JSON.parse(String(f.get("items") || "[]")));
-  const kind = z.enum(["invoice", "quote"]).parse(str(f, "kind") ?? "invoice");
+  const kind = z.enum(["invoice", "quote", "order", "statement"]).parse(str(f, "kind") ?? "invoice");
   const header = {
     company_id: company.id,
     kind,
@@ -369,7 +384,7 @@ export async function saveInvoice(f: FormData) {
 }
 
 export async function setInvoiceStatus(f: FormData) {
-  const { supabase, company, base } = await ctx(f);
+  const { supabase, company, base } = await ctx(f, "account");
   const id = String(f.get("id"));
   await supabase.from("invoices")
     .update({ status: z.enum(INVOICE_STATUSES).parse(str(f, "status")) })
@@ -379,7 +394,7 @@ export async function setInvoiceStatus(f: FormData) {
 }
 
 export async function convertQuote(f: FormData) {
-  const { supabase, company, base } = await ctx(f);
+  const { supabase, company, base } = await ctx(f, "account");
   const id = String(f.get("id"));
   const { data: q } = await supabase.from("invoices").select("*, invoice_items(*)").eq("id", id).eq("company_id", company.id).single();
   if (!q || q.kind !== "quote") fail("not a quote");
@@ -428,7 +443,7 @@ function companyRow(f: FormData) {
 }
 
 export async function updateCompany(f: FormData) {
-  const { supabase, company, base } = await ctx(f);
+  const { supabase, company, base } = await ctx(f, "owner");
   const { error } = await supabase.from("companies").update(companyRow(f)).eq("id", company.id);
   if (error) fail(error.message);
   revalidatePath(base, "layout");
@@ -457,7 +472,7 @@ export async function createCompany(f: FormData) {
 // Paiements à faire
 // ---------------------------------------------------------------------------
 export async function savePayment(f: FormData) {
-  const { supabase, company, base } = await ctx(f);
+  const { supabase, company, base } = await ctx(f, "account");
   const amount = num(f, "amount");
   const row = {
     company_id: company.id,
@@ -467,6 +482,8 @@ export async function savePayment(f: FormData) {
     due_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).parse(str(f, "due_on")),
     repeat: z.enum(PAYMENT_REPEATS).parse(str(f, "repeat") ?? "none"),
     notes: str(f, "notes")?.slice(0, 500) ?? null,
+    category: str(f, "category") ? z.enum(PAYMENT_CATEGORIES).parse(str(f, "category")) : null,
+    vehicle_id: uuidOrNull(str(f, "vehicle_id")),
   };
   const id = str(f, "id");
   const { error } = id
@@ -479,14 +496,176 @@ export async function savePayment(f: FormData) {
 
 /** Marque payé ; un paiement qui se répète crée tout de suite la prochaine échéance. */
 export async function markPaymentPaid(f: FormData) {
-  const { supabase, company, base } = await ctx(f);
+  const { supabase, company, base } = await ctx(f, "account");
   const id = z.string().uuid().parse(str(f, "id"));
   const today = new Date().toISOString().slice(0, 10);
   const { data } = await supabase.from("payments").update({ paid_on: today })
     .eq("id", id).eq("company_id", company.id).is("paid_on", null).select("*").maybeSingle();
   const next = data ? nextDue(data.due_on, data.repeat) : null;
   if (data && next) {
-    await supabase.from("payments").insert({ company_id: company.id, label: data.label, payee: data.payee, amount: data.amount, due_on: next, repeat: data.repeat, notes: data.notes });
+    await supabase.from("payments").insert({ company_id: company.id, label: data.label, payee: data.payee, amount: data.amount, due_on: next, repeat: data.repeat, notes: data.notes, category: data.category, vehicle_id: data.vehicle_id });
   }
   revalidatePath(base, "layout");
+}
+
+// ---------------------------------------------------------------------------
+// Contrats : location (bon de commande + facture du mois), convention (relevé + facture), assistance
+// ---------------------------------------------------------------------------
+export async function saveContract(f: FormData) {
+  const { supabase, company, base } = await ctx(f, "account");
+  const kind = z.enum(CONTRACT_KINDS).parse(str(f, "kind"));
+  const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+  const monthly = num(f, "monthly_amount");
+  if (kind === "location" && (monthly === null || monthly < 0)) redirect(`${base}/contrats?${str(f, "id") ? `edit=${str(f, "id")}` : "new=1"}&err=amount`);
+  const row = {
+    company_id: company.id,
+    client_id: z.string().uuid().parse(str(f, "client_id")),
+    kind,
+    reference: str(f, "reference")?.slice(0, 80) ?? null,
+    starts_on: day.parse(str(f, "starts_on")),
+    ends_on: str(f, "ends_on") ? day.parse(str(f, "ends_on")) : null,
+    monthly_amount: kind === "location" ? z.number().min(0).max(1e9).parse(monthly) : null,
+    with_driver: f.get("with_driver") === "on",
+    vehicle_id: kind === "location" ? uuidOrNull(str(f, "vehicle_id")) : null,
+    notes: str(f, "notes")?.slice(0, 1000) ?? null,
+    active: f.get("active") !== "off",
+  };
+  if (row.ends_on && row.ends_on < row.starts_on) redirect(`${base}/contrats?new=1&err=dates`);
+  const id = str(f, "id");
+  const { data, error } = id
+    ? await supabase.from("contracts").update(row).eq("id", id).eq("company_id", company.id).select("id").single()
+    : await supabase.from("contracts").insert(row).select("id").single();
+  if (error) fail(error.message);
+  // Location : le bon de commande est créé tout de suite (une seule fois par contrat).
+  if (kind === "location" && !id) {
+    const { error: e } = await supabase.rpc("contract_order", { p_contract: data.id });
+    if (e) console.error("[contrats] bon de commande :", e.message);
+  }
+  revalidatePath(`${base}/contrats`);
+  redirect(`${base}/contrats`);
+}
+
+export async function makeContractOrder(f: FormData) {
+  const { supabase, base } = await ctx(f, "account");
+  const id = z.string().uuid().parse(str(f, "id"));
+  const { data, error } = await supabase.rpc("contract_order", { p_contract: id });
+  if (error) fail(error.message);
+  redirect(`${base}/factures/${data}`);
+}
+
+/** Factures (et relevés) du mois pour tous les contrats actifs. Réservé aux formules payantes. */
+export async function generateMonth(f: FormData) {
+  const { supabase, company, base } = await ctx(f, "account");
+  const { count } = await supabase.from("vehicles").select("id", { count: "exact", head: true }).eq("company_id", company.id);
+  if (!planForFleet(count ?? 0).paid) redirect(`${base}/contrats?err=plan`);
+  const month = z.string().regex(/^\d{4}-\d{2}$/).parse(str(f, "month"));
+  const { data, error } = await supabase.rpc("company_month", { p_company: company.id, p_period: `${month}-01` });
+  if (error) fail(error.message);
+  revalidatePath(`${base}/factures`);
+  redirect(`${base}/contrats?generated=${data ?? 0}&month=${month}`);
+}
+
+// ---------------------------------------------------------------------------
+// Notifications et problèmes signalés par les chauffeurs
+// ---------------------------------------------------------------------------
+export async function markNotificationsRead(f: FormData) {
+  const { supabase, company, base } = await ctx(f, "admin");
+  const id = uuidOrNull(str(f, "id"));
+  let q = supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("company_id", company.id).is("read_at", null);
+  if (id) q = q.eq("id", id);
+  await q;
+  revalidatePath(base, "layout");
+}
+
+export async function resolveProblem(f: FormData) {
+  const { supabase, company, base } = await ctx(f, "dispatch");
+  const id = z.string().uuid().parse(str(f, "id"));
+  await supabase.from("driver_problems").update({ resolved_at: new Date().toISOString() }).eq("id", id).eq("company_id", company.id);
+  revalidatePath(base, "layout");
+}
+
+// ---------------------------------------------------------------------------
+// Équipe : admin, dispatcher, comptable (une personne peut avoir plusieurs rôles, et aussi conduire)
+// ---------------------------------------------------------------------------
+const rolesOf = (f: FormData) => z.array(z.enum(MEMBER_ROLES)).min(1).safeParse(f.getAll("roles").map(String));
+
+export async function createMember(f: FormData) {
+  const { company, base } = await ctx(f, "owner");
+  const back = `${base}/equipe?new=1`;
+  if (company.is_demo) redirect(`${back}&err=demo`);
+  const full_name = (str(f, "full_name") ?? "").slice(0, 120);
+  const phone = normalizePhone(str(f, "phone") ?? "");
+  const roles = rolesOf(f);
+  const password = String(f.get("password") || "");
+  if (!full_name || !phone) redirect(`${back}&err=phone`);
+  if (!roles.success) redirect(`${back}&err=roles`);
+  if (password.length < 8) redirect(`${back}&err=password`);
+  const admin = createAdminClient();
+  const email = phoneToLoginEmail(phone);
+  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name, phone: `+${phone}` } });
+  if (error) redirect(`${back}&err=${error.code === "email_exists" ? "exists" : error.code === "weak_password" ? "password" : "failed"}`);
+  const uid = data.user.id;
+  const { error: mErr } = await admin.from("company_members").insert({ company_id: company.id, user_id: uid, full_name, phone: `+${phone}`, roles: roles.data });
+  // « Il conduit aussi » : une fiche chauffeur liée au même compte.
+  const { error: dErr } = mErr || f.get("drives") !== "on" ? { error: null } : await admin.from("drivers").insert({ company_id: company.id, full_name, phone: `+${phone}`, user_id: uid, email, active: true });
+  if (mErr || dErr) {
+    console.error("[équipe]", (mErr ?? dErr)?.message);
+    await admin.auth.admin.deleteUser(uid);
+    redirect(`${back}&err=failed`);
+  }
+  revalidatePath(`${base}/equipe`);
+  redirect(`${base}/equipe`);
+}
+
+/** Vérifie que le compte est bien un membre de cette société (et pas un responsable ni un chauffeur seul). */
+async function memberOf(companyId: string, memberId: string) {
+  const admin = createAdminClient();
+  const { data } = await admin.from("company_members").select("id, user_id").eq("id", memberId).eq("company_id", companyId).maybeSingle();
+  if (!data) fail("forbidden");
+  const [{ data: p }, { count }] = await Promise.all([
+    admin.from("profiles").select("role").eq("id", data.user_id).maybeSingle(),
+    admin.from("companies").select("id", { count: "exact", head: true }).eq("owner_id", data.user_id),
+  ]);
+  if (p?.role !== "company" || (count ?? 0) > 0) fail("forbidden");
+  return { admin, member: data };
+}
+
+export async function updateMember(f: FormData) {
+  const { company, base } = await ctx(f, "owner");
+  const id = z.string().uuid().parse(str(f, "id"));
+  const { admin, member } = await memberOf(company.id, id);
+  const roles = rolesOf(f);
+  if (!roles.success) redirect(`${base}/equipe?edit=${id}&err=roles`);
+  await admin.from("company_members").update({ roles: roles.data, active: f.get("active") === "on" }).eq("id", member.id);
+  const password = String(f.get("password") || "");
+  if (password) {
+    if (password.length < 8) redirect(`${base}/equipe?edit=${id}&err=password`);
+    const { error } = await admin.auth.admin.updateUserById(member.user_id, { password });
+    if (error) redirect(`${base}/equipe?edit=${id}&err=password`);
+  }
+  revalidatePath(`${base}/equipe`);
+  redirect(`${base}/equipe`);
+}
+
+export async function deleteMember(f: FormData) {
+  const { company, base } = await ctx(f, "owner");
+  const { admin, member } = await memberOf(company.id, z.string().uuid().parse(str(f, "id")));
+  // La fiche chauffeur éventuelle reste (historique des courses), sans compte.
+  await admin.auth.admin.deleteUser(member.user_id);
+  revalidatePath(`${base}/equipe`);
+  redirect(`${base}/equipe`);
+}
+
+/** Le responsable conduit aussi : sa fiche chauffeur est liée à son propre compte. */
+export async function linkMeAsDriver(f: FormData) {
+  const { supabase, company, base, user, access } = await ctx(f, "owner");
+  if (company.is_demo || !access.owner) redirect(`${base}/chauffeurs`);
+  const id = z.string().uuid().parse(str(f, "id"));
+  const { count } = await supabase.from("drivers").select("id", { count: "exact", head: true }).eq("user_id", user.id);
+  if (!count) {
+    const { error } = await createAdminClient().from("drivers").update({ user_id: user.id }).eq("id", id).eq("company_id", company.id).is("user_id", null);
+    if (error) fail(error.message);
+  }
+  revalidatePath(base, "layout");
+  redirect(`${base}/chauffeurs`);
 }

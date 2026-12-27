@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/ui/form";
 type SP = Promise<{ kind?: string; client?: string; trips?: string | string[] }>;
 
 export default async function NewInvoice({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: SP }) {
-  const { locale, d, supabase, company } = await dashCtx(params);
+  const { locale, d, supabase, company } = await dashCtx(params, "account");
   const sp = await searchParams;
   const kind = sp.kind === "quote" ? "quote" : "invoice";
   const tripIds = ([] as string[]).concat(sp.trips ?? []).filter((x) => /^[0-9a-f-]{36}$/.test(x));

@@ -10,10 +10,10 @@ import DeleteForm from "@/components/dash/DeleteForm";
 import DocStatus, { docState } from "@/components/dash/DocStatus";
 import { PlusIcon } from "@/components/icons";
 
-type SP = Promise<{ edit?: string; new?: string; vehicle?: string; driver?: string; state?: string }>;
+type SP = Promise<{ edit?: string; new?: string; vehicle?: string; driver?: string; state?: string; err?: string }>;
 
 export default async function Documents({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: SP }) {
-  const { locale, d, supabase, company } = await dashCtx(params);
+  const { locale, d, supabase, company } = await dashCtx(params, "admin");
   const sp = await searchParams;
   const base = `/${locale}/dashboard/documents`;
 
@@ -55,6 +55,7 @@ export default async function Documents({ params, searchParams }: { params: Prom
         <Link href={`${base}?new=1${sp.vehicle ? `&vehicle=${sp.vehicle}` : ""}${sp.driver ? `&driver=${sp.driver}` : ""}`} className="btn-primary"><PlusIcon className="h-4 w-4" />{d.dash.add}</Link>
       </PageHeader>
 
+      {sp.err === "expiry" && <p className="mb-4 rounded-xl bg-red-50 p-4 text-sm font-medium text-red-700">{d.v1.err_expiry}</p>}
       {(sp.new || editing) && (
         <FormCard action={saveDocument} locale={locale} id={editing?.id} cancelHref={base} d={d} title={editing ? d.dash.edit : d.dash.add} multipart>
           <div>

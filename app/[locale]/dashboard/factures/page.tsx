@@ -7,9 +7,9 @@ import { STATUS_CLS } from "@/components/dash/InvoiceDocument";
 
 
 export default async function Invoices({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ kind?: string }> }) {
-  const { locale, d, supabase, company } = await dashCtx(params);
+  const { locale, d, supabase, company } = await dashCtx(params, "account");
   const { kind = "invoice" } = await searchParams;
-  const k = kind === "quote" ? "quote" : "invoice";
+  const k = (["quote", "order", "statement"] as const).find((x) => x === kind) ?? "invoice";
   const base = `/${locale}/dashboard/factures`;
   const { data } = await supabase.from("invoices").select("*, invoice_items(quantity, unit_price)")
     .eq("company_id", company.id).eq("kind", k).order("issue_date", { ascending: false }).order("number", { ascending: false }).limit(200);
@@ -23,8 +23,8 @@ export default async function Invoices({ params, searchParams }: { params: Promi
         <Link href={`${base}/nouveau`} className="btn-primary"><PlusIcon className="h-4 w-4" />{t.newInvoice}</Link>
       </PageHeader>
       <div className="mb-4 flex gap-2">
-        {(["invoice", "quote"] as const).map((x) => (
-          <Link key={x} href={`${base}?kind=${x}`} className={`badge px-3 py-1.5 text-sm ${k === x ? "bg-slate-900 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"}`}>{t[x]}</Link>
+        {(["invoice", "quote", "order", "statement"] as const).map((x) => (
+          <Link key={x} href={`${base}?kind=${x}`} className={`badge px-3 py-1.5 text-sm ${k === x ? "bg-slate-900 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"}`}>{x === "order" ? d.v1.orders : x === "statement" ? d.v1.statements : t[x]}</Link>
         ))}
       </div>
       <div className="card overflow-x-auto">

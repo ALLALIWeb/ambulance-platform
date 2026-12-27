@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { dashCtx } from "@/lib/dash";
 import type { Driver } from "@/lib/types";
-import { saveDriver, createDriverAccess, setDriverPassword, setDriverActive } from "../actions";
+import { saveDriver, createDriverAccess, setDriverPassword, setDriverActive, linkMeAsDriver } from "../actions";
 import { SubmitButton } from "@/components/ui/client";
-import { Field, Checkbox, PageHeader, Empty } from "@/components/ui/form";
+import { Field, Checkbox, PageHeader, Empty, Select } from "@/components/ui/form";
 import DriverPhotos from "@/components/dash/DriverPhotos";
 import { DRIVER_PHOTOS } from "@/lib/driver-photos";
 import { driverPhotoPaths, driverPhotoUrls } from "@/lib/driver-photos-server";
@@ -12,11 +12,17 @@ import DeleteForm from "@/components/dash/DeleteForm";
 import { PlusIcon } from "@/components/icons";
 
 export default async function Drivers({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ edit?: string; new?: string; access?: string; err?: string; photos?: string }> }) {
-  const { locale, d, supabase, company } = await dashCtx(params);
+  const { locale, d, supabase, company, access: rights, user } = await dashCtx(params, "admin");
   const sp = await searchParams;
   const base = `/${locale}/dashboard/chauffeurs`;
   const { data } = await supabase.from("drivers").select("*, documents(expires_on)").eq("company_id", company.id).order("full_name");
   const drivers = (data ?? []) as (Driver & { documents: { expires_on: string | null }[] })[];
+  const { data: vData } = await supabase.from("vehicles").select("id, plate").eq("company_id", company.id).order("plate");
+  const vehicles = (vData ?? []) as { id: string; plate: string }[];
+  const { data: staff } = await supabase.from("company_members").select("user_id").eq("company_id", company.id);
+  // Comptes qui ne sont pas des comptes chauffeur seuls : le responsable lui-même, ou un membre de l'équipe.
+  const notDriverAccount = new Set([company.owner_id, ...(staff ?? []).map((m) => m.user_id as string)].filter(Boolean));
+  const iDrive = drivers.some((x) => x.user_id === user.id);
   const editing = sp.edit ? drivers.find((x) => x.id === sp.edit) : undefined;
   const access = sp.access ? drivers.find((x) => x.id === sp.access) : undefined;
   const photosOf = sp.photos ? drivers.find((x) => x.id === sp.photos) : undefined;
@@ -33,6 +39,7 @@ export default async function Drivers({ params, searchParams }: { params: Promis
           <Field label={t.full_name} name="full_name" required defaultValue={editing?.full_name} />
           <Field label={t.phone} name="phone" defaultValue={editing?.phone} dir="ltr" />
           <Field label={t.cin} name="cin" defaultValue={editing?.cin} dir="ltr" />
+          <Select label={d.v1.defaultVehicle} name="default_vehicle_id" emptyLabel="—" defaultValue={editing?.default_vehicle_id} options={vehicles.map((v) => ({ value: v.id, label: v.plate }))} />
           <Checkbox label={t.active} name="active" defaultChecked={editing?.active ?? true} />
         </FormCard>
       )}
@@ -72,7 +79,9 @@ export default async function Drivers({ params, searchParams }: { params: Promis
                     <td><span dir="ltr">{x.cin ?? "—"}</span><Link href={`${base}?photos=${x.id}`} className="block text-xs font-semibold text-brand-700 hover:underline">{d.photos.short} {Object.keys(driverPhotoPaths(x)).length}/{DRIVER_PHOTOS.length}</Link></td>
                     <td><Link href={`/${locale}/dashboard/documents?driver=${x.id}`} className={`badge ${expired ? "bg-red-100 text-red-700" : "bg-slate-100 text-slate-700"}`}>{x.documents.length}{expired ? ` · ${expired} ${d.doc.expired}` : ""}</Link></td>
                     <td>
-                      {x.user_id ? (
+                      {x.user_id && notDriverAccount.has(x.user_id) ? (
+                        <span className="badge bg-brand-50 text-brand-700">{x.user_id === user.id ? d.v1.thisIsYou : d.v1.teamMember}</span>
+                      ) : x.user_id ? (
                         <div className="flex flex-wrap items-center gap-1">
                           <span className={`badge ${x.active ? "bg-emerald-100 text-emerald-700" : "bg-slate-200 text-slate-600"}`}>{x.active ? d.driverApp.accessActive : d.driverApp.accessInactive}</span>
                           <form action={setDriverActive} key={x.active ? "on" : "off"}>
@@ -83,7 +92,15 @@ export default async function Drivers({ params, searchParams }: { params: Promis
                           <Link href={`${base}?access=${x.id}`} className="btn-ghost btn-sm">{d.driverApp.newPassword}</Link>
                         </div>
                       ) : (
-                        <Link href={`${base}?access=${x.id}`} className="btn-outline btn-sm">{d.driverApp.createAccess}</Link>
+                        <div className="flex flex-wrap items-center gap-1">
+                          <Link href={`${base}?access=${x.id}`} className="btn-outline btn-sm">{d.driverApp.createAccess}</Link>
+                          {rights.owner && !iDrive && !company.is_demo && (
+                            <form action={linkMeAsDriver}>
+                              <input type="hidden" name="locale" value={locale} /><input type="hidden" name="id" value={x.id} />
+                              <button className="btn-ghost btn-sm">{d.v1.itsMe}</button>
+                            </form>
+                          )}
+                        </div>
                       )}
                     </td>
                     <td><span className={`badge ${x.active ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{x.active ? t.active : t.inactive}</span></td>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { dashCtx } from "@/lib/dash";
-import { VEHICLE_CATEGORIES, VEHICLE_STATUSES } from "@/lib/constants";
+import { REQUIRED_VEHICLE_DOCS, VEHICLE_CATEGORIES, VEHICLE_STATUSES } from "@/lib/constants";
 import type { Vehicle } from "@/lib/types";
 import { oilChangeDone, saveVehicle, setVehicleStatus } from "../actions";
 import { formatKm, oilState } from "@/lib/fleet";
@@ -14,11 +14,11 @@ import { PlusIcon } from "@/components/icons";
 type SP = Promise<{ edit?: string; new?: string }>;
 
 export default async function Vehicles({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: SP }) {
-  const { locale, d, supabase, company } = await dashCtx(params);
+  const { locale, d, supabase, company } = await dashCtx(params, "admin");
   const sp = await searchParams;
   const base = `/${locale}/dashboard/vehicules`;
-  const { data } = await supabase.from("vehicles").select("*, documents(expires_on)").eq("company_id", company.id).order("created_at");
-  const vehicles = (data ?? []) as (Vehicle & { documents: { expires_on: string | null }[] })[];
+  const { data } = await supabase.from("vehicles").select("*, documents(kind, expires_on)").eq("company_id", company.id).order("created_at");
+  const vehicles = (data ?? []) as (Vehicle & { documents: { kind: string; expires_on: string | null }[] })[];
   const editing = sp.edit ? vehicles.find((v) => v.id === sp.edit) : undefined;
   const v = d.vehicle;
   const today = new Date().toISOString().slice(0, 10);
@@ -46,6 +46,7 @@ export default async function Vehicles({ params, searchParams }: { params: Promi
         </FormCard>
       )}
 
+      <p className="mb-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">{d.v1.requiredDocsHelp}</p>
       <div className="card overflow-x-auto">
         {vehicles.length === 0 ? <Empty text={d.dash.empty} /> : (
           <table className="table">
@@ -54,6 +55,8 @@ export default async function Vehicles({ params, searchParams }: { params: Promi
               {vehicles.map((x) => {
                 const expired = x.documents.filter((doc) => doc.expires_on && doc.expires_on < today).length;
                 const oil = oilState(x);
+                // Documents obligatoires manquants ou expirés : l'ambulance ne peut pas partir en course.
+                const missing = REQUIRED_VEHICLE_DOCS.filter((k) => !x.documents.some((doc) => doc.kind === k && (!doc.expires_on || doc.expires_on >= today)));
                 const oilCls = { unknown: "bg-slate-100 text-slate-600", ok: "bg-emerald-100 text-emerald-700", soon: "bg-amber-100 text-amber-800", due: "bg-red-100 text-red-700" }[oil.state];
                 const oilLabel = oil.left === null ? v.oilUnknown : t(oil.state === "due" ? v.oilDue : oil.state === "soon" ? v.oilSoon : v.oilOk, { n: Math.abs(oil.left).toLocaleString("fr-FR") });
                 return (
@@ -86,6 +89,11 @@ export default async function Vehicles({ params, searchParams }: { params: Promi
                       <Link href={`/${locale}/dashboard/documents?vehicle=${x.id}`} className={`badge ${expired ? "bg-red-100 text-red-700" : "bg-slate-100 text-slate-700"}`}>
                         {x.documents.length}{expired ? ` · ${expired} ${d.doc.expired}` : ""}
                       </Link>
+                      {missing.length > 0 && (
+                        <Link href={`/${locale}/dashboard/documents?vehicle=${x.id}&new=1`} className={`mt-1 block text-xs font-semibold ${x.docs_required ? "text-red-700" : "text-amber-700"}`}>
+                          {x.docs_required ? `⛔ ${d.v1.blocked}` : `⚠️ ${d.v1.missingDocs}`} : {missing.map((k) => d.doc[`k_${k}`]).join(", ")}
+                        </Link>
+                      )}
                     </td>
                     <td className="whitespace-nowrap text-end">
                       <Link href={`${base}?edit=${x.id}`} className="btn-ghost btn-sm">{d.dash.edit}</Link>

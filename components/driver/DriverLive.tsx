@@ -87,8 +87,9 @@ export default function DriverLive({ d, vehicles, demoDriver, hasRide }: {
     const p = pos.current && Date.now() - pos.current.at < 300_000 ? pos.current : null;
     const { data, error } = await supabase.rpc("driver_ping", { p_vehicle: vehicle, p_lat: p?.lat ?? null, p_lng: p?.lng ?? null, p_demo_driver: demoDriver }).maybeSingle();
     if (error) {
-      setMsg(error.message === "vehicle_in_use" ? a.inUse : a.offline);
-      if (error.message === "vehicle_in_use") setOnline(false);
+      const docs = error.message.includes("vehicle_docs_missing");
+      setMsg(error.message === "vehicle_in_use" ? a.inUse : docs ? d.v1.err_docs : a.offline);
+      if (error.message === "vehicle_in_use" || docs) setOnline(false);
       return;
     }
     setMsg(null);
