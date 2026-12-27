@@ -164,6 +164,13 @@ export default function DriverLive({ d, vehicles, demoDriver, hasRide }: {
             <div dir="ltr" className="text-start">{ride.customer_phone}</div>
             {ride.dropoff && <div>→ {ride.dropoff}</div>}
           </div>
+          {/* Position du patient, affichée sur le site ; l'itinéraire GPS reste un bouton à part. */}
+          <iframe
+            title="map"
+            loading="lazy"
+            className="h-48 w-full rounded-lg"
+            src={`https://www.openstreetmap.org/export/embed.html?bbox=${ride.pickup_lng - 0.008},${ride.pickup_lat - 0.005},${ride.pickup_lng + 0.008},${ride.pickup_lat + 0.005}&layer=mapnik&marker=${ride.pickup_lat},${ride.pickup_lng}`}
+          />
           <div className="grid grid-cols-2 gap-2">
             <a href={`https://www.google.com/maps/dir/?api=1&destination=${ride.pickup_lat},${ride.pickup_lng}&travelmode=driving`} target="_blank" rel="noopener noreferrer" className="btn-outline btn-sm"><RouteIcon className="h-4 w-4" />{a.navigate}</a>
             <a href={`tel:${ride.customer_phone}`} className="btn-outline btn-sm"><PhoneIcon className="h-4 w-4" />{a.callCustomer}</a>

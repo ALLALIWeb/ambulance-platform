@@ -153,7 +153,7 @@ export default function MapExplorer({ d, locale, title, intro, cities = [], city
         {(rows.length > 0 || chosen) && (
           <>
             <h2 className="mb-1 mt-4 text-sm font-bold">{d.live.listTitle}</h2>
-            {[...rows, ...(chosen ? [chosen] : [])].some((c) => c.unverified) && <UnverifiedLine d={d} />}
+            {rows.length > 0 && <UnverifiedLine d={d} />}
             <ul className="mt-1 divide-y divide-slate-100">
               {chosen && <CompanyRow c={chosen} d={d} locale={locale} selected />}
               {shown.map((c) => <CompanyRow key={c.id} c={c} d={d} locale={locale} />)}

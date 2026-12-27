@@ -52,6 +52,26 @@ export function toWhatsAppNumber(phone: string) {
   return p;
 }
 
+/** WhatsApp ne marche qu'avec un mobile (06 / 07, ou un numéro étranger). */
+export function isWhatsAppable(phone: string | null | undefined) {
+  if (!phone) return false;
+  const n = toWhatsAppNumber(phone);
+  return /^212[67]\d{8}$/.test(n) || (!n.startsWith("212") && /^\d{8,15}$/.test(n));
+}
+
+/** Numéro WhatsApp à utiliser : celui de la fiche, sinon le téléphone s'il s'agit d'un mobile. */
+export function whatsAppFor(c: { whatsapp?: string | null; phone: string }) {
+  if (isWhatsAppable(c.whatsapp)) return toWhatsAppNumber(c.whatsapp!);
+  if (isWhatsAppable(c.phone)) return toWhatsAppNumber(c.phone);
+  return null;
+}
+
+/** Numéro marocain lisible : 06 12 34 56 78. */
+export function formatPhoneMa(phone: string) {
+  const d = phone.replace(/\D/g, "");
+  return /^0\d{9}$/.test(d) ? d.replace(/(\d{2})(?=\d)/g, "$1 ").trim() : phone;
+}
+
 export function invoiceTotals(items: { quantity: number | string; unit_price: number | string }[], tvaRate: number | string) {
   const ht = items.reduce((s, i) => s + Number(i.quantity) * Number(i.unit_price), 0);
   const tva = Math.round(ht * Number(tvaRate)) / 100;

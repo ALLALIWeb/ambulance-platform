@@ -5,7 +5,7 @@ import type { PublicCompany } from "@/lib/types";
 import { mapsUrl } from "@/lib/utils";
 import { PinIcon, StarIcon } from "../icons";
 import { ContactButtons } from "./CompanyCard";
-import UnverifiedNotice from "./UnverifiedNotice";
+import { UnverifiedLine } from "./UnverifiedNotice";
 
 function BlockView({ b, first, sourcesLabel }: { b: Block; first: boolean; sourcesLabel: string }) {
   if ("h" in b) return <h2 id={b.id} className="scroll-mt-24 pt-6 text-xl font-bold sm:text-2xl">{b.h}</h2>;
@@ -44,7 +44,6 @@ function CompanyDetails({ c, d, locale }: { c: PublicCompany; d: Dict; locale: L
     <article className="card flex min-w-0 flex-col gap-3 p-4">
       <div>
         <h3 className="font-bold leading-snug">{c.name}</h3>
-        {c.unverified && <span className="badge mt-1 bg-amber-100 text-amber-900">{d.unverified.badge}</span>}
       </div>
       <dl className="space-y-1.5 text-sm text-slate-700">
         <div className="flex gap-2"><dt className="font-semibold">{d.article.phone}</dt><dd><bdi dir="ltr">{c.phone}</bdi></dd></div>
@@ -93,7 +92,7 @@ export default function CityArticle({ a, companies, city, d, locale }: { a: Arti
         <section id="societes" className="container-page scroll-mt-20 py-10">
           <h2 className="text-xl font-bold sm:text-2xl">{a.listTitle}</h2>
           <p className="mt-1 text-sm text-slate-600">{t(a.listIntro, { n: companies.length })}</p>
-          {companies.some((c) => c.unverified) && <UnverifiedNotice d={d} />}
+          <div className="mt-3"><UnverifiedLine d={d} /></div>
           <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {companies.map((c) => <CompanyDetails key={c.id} c={c} d={d} locale={locale} />)}
           </div>

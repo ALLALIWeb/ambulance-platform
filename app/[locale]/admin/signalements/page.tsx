@@ -5,7 +5,8 @@ import { HIDDEN_NOTE, PUBLIC_LIST_SLUGS } from "@/lib/demo";
 import { phoneKey } from "@/lib/geo";
 import { formatDateTime } from "@/lib/utils";
 import { ConfirmButton, SubmitButton } from "@/components/ui/client";
-import { handleReport, setListingHidden } from "./actions";
+import { applyNewPhone, handleReport, setListingHidden } from "./actions";
+import { newPhoneOf } from "@/lib/report";
 
 type Listing = { id: string; name: string; slug: string; city_slug: string; phone: string; address: string | null; admin_notes: string | null };
 type Report = { id: string; kind: "claim" | "wrong_info" | "closed" | "remove"; name: string | null; phone: string | null; message: string | null; created_at: string; companies: Listing | null };
@@ -23,6 +24,7 @@ export default async function Reports({ params }: { params: Promise<{ locale: st
   ]);
   if (error) console.error("[signalements]", error.message);
   const reports = (open ?? []) as unknown as Report[];
+  const newPhones = new Map(reports.map((x) => [x.id, newPhoneOf(x.message)] as const));
   const listings = (list ?? []) as Listing[];
   const isHidden = (c: Listing) => !!c.admin_notes?.startsWith(HIDDEN_NOTE);
   const byPhone = new Map<string, Listing[]>();
@@ -55,6 +57,11 @@ export default async function Reports({ params }: { params: Promise<{ locale: st
                 <div>{x.name ?? "—"}{x.phone && <> · <a href={`tel:${x.phone}`} dir="ltr" className="underline">{x.phone}</a></>}</div>
                 {x.message && <p className="whitespace-pre-line break-words rounded-lg bg-slate-50 p-3">{x.message}</p>}
                 <div className="flex flex-wrap gap-2">
+                  {newPhones.get(x.id) && x.companies && (
+                    <form action={applyNewPhone}><input type="hidden" name="locale" value={locale} /><input type="hidden" name="id" value={x.id} />
+                      <ConfirmButton message={`${r.applyPhoneAsk} ${x.companies.phone} → ${newPhones.get(x.id)}`} className="btn-primary btn-sm">{r.applyPhone} : {newPhones.get(x.id)}</ConfirmButton>
+                    </form>
+                  )}
                   <form action={handleReport}><input type="hidden" name="locale" value={locale} /><input type="hidden" name="id" value={x.id} /><SubmitButton className="btn-green btn-sm">{r.done}</SubmitButton></form>
                   {x.companies?.slug.startsWith("demo-liste-") && toggle(x.companies)}
                 </div>
