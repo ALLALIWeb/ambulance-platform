@@ -14,20 +14,20 @@ export default async function AdminLayout({ children, params }: { children: Reac
   return (
     <div className="min-h-screen">
       <DemoBanner d={d} locale={locale} />
-      <header className="bg-slate-900 text-white">
+      <header className="border-b border-slate-200/60 bg-white">
         <div className="container-page flex min-h-14 flex-wrap items-center justify-between gap-x-4 py-2">
           <Link href={`/${locale}/admin`} className="font-bold">{d.admin.title}</Link>
           <div className="flex flex-wrap items-center gap-1 text-sm">
-            <Link href={`/${locale}/admin`} className="btn-ghost btn-sm !text-slate-300 hover:!bg-white/10">{d.nav.dashboard}</Link>
-            <Link href={`/${locale}/admin/societes`} className="btn-ghost btn-sm !text-slate-300 hover:!bg-white/10">{d.admin.companies}</Link>
-            <Link href={`/${locale}/admin/signalements`} className="btn-ghost btn-sm !text-slate-300 hover:!bg-white/10">{d.report.nav}</Link>
-            <Link href={`/${locale}/admin/demo`} className="btn-ghost btn-sm !text-slate-300 hover:!bg-white/10">{d.demo.nav}</Link>
-            <Link href={`/${locale}/admin/mot-de-passe`} className="btn-ghost btn-sm !text-slate-300 hover:!bg-white/10">{d.admin.password.nav}</Link>
-            <Link href={`/${locale}`} className="btn-ghost btn-sm !text-slate-300 hover:!bg-white/10">{d.admin.viewSite}</Link>
-            <LangSwitcher locale={locale} className="!text-slate-300 hover:!bg-white/10" />
+            <Link href={`/${locale}/admin`} className="btn-ghost btn-sm">{d.nav.dashboard}</Link>
+            <Link href={`/${locale}/admin/societes`} className="btn-ghost btn-sm">{d.admin.companies}</Link>
+            <Link href={`/${locale}/admin/signalements`} className="btn-ghost btn-sm">{d.report.nav}</Link>
+            <Link href={`/${locale}/admin/demo`} className="btn-ghost btn-sm">{d.demo.nav}</Link>
+            <Link href={`/${locale}/admin/mot-de-passe`} className="btn-ghost btn-sm">{d.admin.password.nav}</Link>
+            <Link href={`/${locale}`} className="btn-ghost btn-sm">{d.admin.viewSite}</Link>
+            <LangSwitcher locale={locale} />
             <form action={logout}>
               <input type="hidden" name="locale" value={locale} />
-              <button className="btn-ghost btn-sm !text-slate-300 hover:!bg-white/10">{d.nav.logout}</button>
+              <button className="btn-ghost btn-sm">{d.nav.logout}</button>
             </form>
           </div>
         </div>

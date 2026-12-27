@@ -40,7 +40,7 @@ export function Select({ label, name, options, defaultValue, required, className
 export function Checkbox({ label, name, defaultChecked, value }: { label: string; name: string; defaultChecked?: boolean; value?: string }) {
   return (
     <label className="flex cursor-pointer items-center gap-2 text-sm">
-      <input type="checkbox" name={name} value={value} defaultChecked={defaultChecked} className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500" />
+      <input type="checkbox" name={name} value={value} defaultChecked={defaultChecked} className="h-5 w-5 rounded-md border-slate-300 text-brand-600 focus:ring-brand-500" />
       {label}
     </label>
   );
@@ -49,7 +49,7 @@ export function Checkbox({ label, name, defaultChecked, value }: { label: string
 export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-2xl font-bold">{title}</h1>
+      <h1 className="text-2xl font-extrabold sm:text-3xl">{title}</h1>
       <div className="flex flex-wrap gap-2">{children}</div>
     </div>
   );

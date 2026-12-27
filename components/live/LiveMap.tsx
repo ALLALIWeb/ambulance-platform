@@ -8,11 +8,14 @@ export type MapAmbulance = LatLng & { id: string; label: string };
 export type MapCompany = MapAmbulance & { selected?: boolean };
 
 const TILES = process.env.NEXT_PUBLIC_MAP_TILES || "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-const AMBULANCE = `<div style="width:38px;height:38px;border-radius:12px;background:#dc2626;border:2px solid #fff;box-shadow:0 2px 6px #0006;display:grid;place-items:center"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 10H6M8 8v4"/><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M14 18h-4"/><path d="M14 9h4l4 4v4a1 1 0 0 1-1 1h-2"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg></div>`;
+const AMBULANCE = `<div style="width:38px;height:38px;border-radius:12px;background:#e11d48;border:2px solid #fff;box-shadow:0 2px 6px #0006;display:grid;place-items:center"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 10H6M8 8v4"/><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M14 18h-4"/><path d="M14 9h4l4 4v4a1 1 0 0 1-1 1h-2"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg></div>`;
 const DOT = `<div style="width:20px;height:20px;border-radius:50%;background:#2563eb;border:3px solid #fff;box-shadow:0 0 0 3px #2563eb55"></div>`;
-const PIN = `<svg viewBox="0 0 24 24" width="40" height="40" fill="#dc2626" stroke="#fff" stroke-width="1.5"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3" fill="#fff"/></svg>`;
+const PIN = `<svg viewBox="0 0 24 24" width="40" height="40" fill="#e11d48" stroke="#fff" stroke-width="1.5"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3" fill="#fff"/></svg>`;
 
 const NONE: MapCompany[] = [];
+
+/** Le Maroc entier (Sahara compris) : la carte ne sort pas de ce cadre. */
+const MOROCCO: [[number, number], [number, number]] = [[20.4, -17.6], [36.2, -0.7]];
 
 /** Carte Leaflet : la position de la personne et des ambulances qui bougent. */
 export default function LiveMap({ me, meLabel, ambulances = [], companies = NONE, center, onPick, onPickCompany, onMoveMe, full = false, className = "h-72" }: {
@@ -38,8 +41,14 @@ export default function LiveMap({ me, meLabel, ambulances = [], companies = NONE
       if (dead || !box.current) return;
       const l = (mod as unknown as { default?: typeof mod }).default ?? mod;
       L.current = l;
-      const m = l.map(box.current, { scrollWheelZoom: false, attributionControl: true, zoomControl: !full }).setView([31.8, -7.1], 5);
-      l.tileLayer(TILES, { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(m);
+      const bounds = l.latLngBounds(MOROCCO);
+      const m = l.map(box.current, { scrollWheelZoom: false, attributionControl: true, zoomControl: !full, maxBounds: bounds.pad(0.05), maxBoundsViscosity: 1 });
+      // Zoom minimum = le Maroc entier visible : impossible de dézoomer ou de glisser hors du Maroc.
+      const lock = () => m.setMinZoom(Math.max(4, m.getBoundsZoom(bounds, false)));
+      lock();
+      m.fitBounds(bounds);
+      m.on("resize", lock);
+      l.tileLayer(TILES, { maxZoom: 19, bounds: bounds.pad(0.2), attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(m);
       m.on("zoomstart", () => box.current?.classList.add("zooming"));
       m.on("zoomend", () => setTimeout(() => box.current?.classList.remove("zooming"), 50));
       map.current = m;
@@ -90,7 +99,7 @@ export default function LiveMap({ me, meLabel, ambulances = [], companies = NONE
     const listed = new Set<string>();
     for (const c of companies) {
       listed.add(c.id);
-      const style = { radius: c.selected ? 11 : 6, weight: c.selected ? 4 : 2, color: c.selected ? "#0f172a" : "#ffffff", fillColor: "#dc2626", fillOpacity: 0.9 };
+      const style = { radius: c.selected ? 11 : 6, weight: c.selected ? 4 : 2, color: c.selected ? "#0f172a" : "#ffffff", fillColor: "#e11d48", fillOpacity: 0.9 };
       const old = dots.current.get(c.id);
       if (old) old.setLatLng([c.lat, c.lng]).setStyle(style).setRadius(style.radius);
       else {
@@ -115,5 +124,5 @@ export default function LiveMap({ me, meLabel, ambulances = [], companies = NONE
     }
   }, [ready, me, meLabel, ambulances, companies, center, draggable, full]);
 
-  return <div ref={box} dir="ltr" className={`live-map w-full overflow-hidden bg-slate-100 ${full ? "live-map-full" : "rounded-xl"} ${className}`} />;
+  return <div ref={box} dir="ltr" className={`live-map w-full overflow-hidden bg-slate-100 ${full ? "live-map-full" : "rounded-2xl"} ${className}`} />;
 }

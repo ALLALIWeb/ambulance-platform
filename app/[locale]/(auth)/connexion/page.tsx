@@ -19,7 +19,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const d = getDict(locale);
   return (
     <>
-      <h1 className="mb-6 text-2xl font-bold">{d.auth.loginTitle}</h1>
+      <h1 className="mb-6 text-2xl font-extrabold">{d.auth.loginTitle}</h1>
       <LoginForm d={d} locale={locale} next={next} inactive={inactive === "1"} />
     </>
   );

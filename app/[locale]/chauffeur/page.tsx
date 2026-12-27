@@ -249,7 +249,7 @@ export default async function DriverHome({ params, searchParams }: { params: Pro
             )}
             {myVehicle?.odometer_km != null && <p className="text-sm text-slate-500">{t(a.odometerNow, { km: formatKm(myVehicle.odometer_km, locale) })}</p>}
             <input name="km" type="number" inputMode="numeric" min="0" step="1" required placeholder="123456" dir="ltr" className="input text-center text-2xl font-bold tracking-wider" aria-label={a.odometer} />
-            <SubmitButton className="btn w-full bg-slate-900 py-3 text-base text-white hover:bg-slate-800">{a.odometerSave}</SubmitButton>
+            <SubmitButton className="btn-dark w-full py-3 text-base">{a.odometerSave}</SubmitButton>
           </form>
         </section>
         {done.length > 0 && (
