@@ -22,6 +22,7 @@ export default async function AdminLayout({ children, params }: { children: Reac
             <Link href={`/${locale}/admin/societes`} className="btn-ghost btn-sm !text-slate-300 hover:!bg-white/10">{d.admin.companies}</Link>
             <Link href={`/${locale}/admin/signalements`} className="btn-ghost btn-sm !text-slate-300 hover:!bg-white/10">{d.report.nav}</Link>
             <Link href={`/${locale}/admin/demo`} className="btn-ghost btn-sm !text-slate-300 hover:!bg-white/10">{d.demo.nav}</Link>
+            <Link href={`/${locale}/admin/mot-de-passe`} className="btn-ghost btn-sm !text-slate-300 hover:!bg-white/10">{d.admin.password.nav}</Link>
             <Link href={`/${locale}`} className="btn-ghost btn-sm !text-slate-300 hover:!bg-white/10">{d.admin.viewSite}</Link>
             <LangSwitcher locale={locale} className="!text-slate-300 hover:!bg-white/10" />
             <form action={logout}>
