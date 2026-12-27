@@ -17,6 +17,9 @@ export async function seedDemoActivity(companyId: string, city: string, seed: nu
   };
   const c = { company_id: companyId };
   const n = fleet ?? 3 + (seed % 4);
+  // seed sert aussi aux plaques et aux numéros ; pour les volumes on n'en garde qu'un petit chiffre,
+  // sinon les chiffres grossissent avec le nombre de sociétés de démo (des centaines de courses par mois).
+  const k = seed % 10;
   const models = [["Renault", "Trafic"], ["Mercedes", "Sprinter"], ["Ford", "Transit"], ["Volkswagen", "Crafter"], ["Peugeot", "Boxer"], ["Fiat", "Ducato"]];
   // Kilomètres restants avant vidange : une dépassée, une bientôt, les autres à jour.
   const oilLeft = [600, -350, 4200, 7800, 2600, 9100, 5400];
@@ -84,7 +87,7 @@ export async function seedDemoActivity(companyId: string, city: string, seed: nu
     };
   };
   const tripIds = await add("trips", [
-    ...Array.from({ length: Math.max(24 + seed * 3, n * 9) }, (_, i) => trip(-1 - (i % 28), i, "done")),
+    ...Array.from({ length: Math.max(24 + k * 3, n * 12) }, (_, i) => trip(-1 - (i % 28), i, "done")),
     trip(0, 0, "in_progress"), trip(1, 3, "planned"), trip(1, 1, "planned"), trip(2, 2, "planned"), trip(2, 6, "planned"),
   ]);
   // Quelques documents à renouveler bientôt, et une ambulance libre bloquée (visite technique expirée) pour montrer la règle.
@@ -114,7 +117,7 @@ export async function seedDemoActivity(companyId: string, city: string, seed: nu
   ]));
   const { error: seqError } = await db.from("companies").update({ invoice_seq: 3, quote_seq: 1 }).eq("id", companyId);
   if (seqError) throw new Error(seqError.message);
-  await add("contact_events", Array.from({ length: 90 + seed * 25 }, (_, i) => ({
+  await add("contact_events", Array.from({ length: 90 + k * 25 }, (_, i) => ({
     ...c, kind: ["call", "view", "whatsapp", "view", "call"][i % 5], created_at: new Date(Date.now() - ((i * 37) % 29) * DAY * (0.5 + (i % 3) / 4)).toISOString(),
   })));
 }
