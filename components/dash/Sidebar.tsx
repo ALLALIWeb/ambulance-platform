@@ -90,7 +90,7 @@ export default function Sidebar({ locale, d, companyName, isAdmin, logout, acces
           <Link key={it.href} href={it.href} aria-current={isActive(it.href) ? "page" : undefined}
             className={`relative flex flex-col items-center gap-1 px-1 pb-2 pt-2.5 text-[11px] font-semibold ${isActive(it.href) ? "text-brand-600" : "text-slate-500"}`}>
             <span className={`grid h-8 w-12 place-items-center rounded-full transition [&_svg]:h-5 [&_svg]:w-5 ${isActive(it.href) ? "bg-brand-50" : ""}`}>{it.icon}</span>
-            <span className="w-full truncate text-center">{it.label}</span>
+            <span className="w-full truncate text-center">{it.href === base ? d.nav.home : it.label}</span>
             {!!it.badge && <span className="absolute end-[calc(50%-1.4rem)] top-1.5 h-2.5 w-2.5 rounded-full bg-brand-600 ring-2 ring-white" />}
           </Link>
         ))}
