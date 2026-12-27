@@ -17,7 +17,7 @@ Annuaire géolocalisé des sociétés d'ambulance (FR / AR) + outil de gestion p
 
 ## Mise en route
 
-1. **Supabase** : créez un projet, puis dans *SQL Editor* exécutez `supabase/install_complet.sql` (base vide ; regroupe les migrations 0001 à 0005), puis `supabase/migrations/0006_mode_demo_et_photos_chauffeur.sql`.
+1. **Supabase** : créez un projet, puis dans *SQL Editor* exécutez `supabase/install_complet.sql` (base vide ; regroupe les migrations 0001 à 0005), puis les migrations `0006` à `0010` de `supabase/migrations/`, dans l'ordre.
 2. **Variables** : copiez `.env.example` vers `.env.local` et remplissez les clés (*Project Settings → API*).
 3. **Lancer en local** :
    ```bash
@@ -42,7 +42,14 @@ Renseignez `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE_NAME
 2. L'admin valide → `approved` + **1 mois d'essai** automatique.
 3. Visible tant que `subscription_until ≥ aujourd'hui`. L'admin prolonge à chaque paiement (+1 / +3 / +6 / +12 mois).
 
-Formules (modifiables dans `lib/constants.ts`) : 1–3 ambulances 300 DH, 4–8 : 600 DH, 9+ : 1 000 DH / mois, mise en avant +500 DH.
+Formules (modifiables dans `lib/constants.ts`) : **Gratuit** 1 ambulance (courses, chauffeur, documents, alertes) · **Pro** 2–5 ambulances 399 DH · **Flotte** 6–10 : 690 DH · **Grand** plus de 10 : 79 DH par ambulance / mois. Factures automatiques et statistiques seulement dans les formules payantes ; premier mois offert. Mise en avant +500 DH (inchangée, pas encore décidée).
+
+## V1 du pilote (migration 0010)
+- **Équipe et rôles** (*Équipe*) : responsable, administrateur, dispatcher, comptable ; une même personne peut avoir plusieurs rôles et conduire aussi (sa fiche chauffeur est liée à son compte, le responsable peut faire « C'est moi » dans *Chauffeurs*).
+- **Quatre types de transport** : location (contrat sur une période, bon de commande BC-…, facture chaque mois), direct (particulier, cash encaissé par le chauffeur), convention hôpital / clinique (relevé R-… du mois avec chaque transport, et facture), assurance (prise en charge : numéro et photo). *Contrats* crée les factures d'un mois ; le cron le fait le 1er du mois pour le mois passé (brouillons, jamais deux fois le même mois).
+- **Chauffeur** : gros boutons « Nouvelle course » (prix convenu, type, d'où vient le client) et « J'ai un problème » (panne, accident, chose qui manque, photo), « J'ai reçu l'argent », prise en charge, choix de l'ambulance utilisée au départ. Le responsable reçoit une notification (tableau de bord + push).
+- **Documents obligatoires** : carte grise, assurance, autorisation de transport sanitaire, visite technique. Une ambulance ajoutée après la migration ne peut ni partir en course ni passer en ligne sans eux (ou avec un document expiré). Les ambulances déjà enregistrées continuent de travailler, avec un rappel.
+- **Statistiques** : recettes par jour, par ambulance (moins carburant et entretien saisis dans *Paiements*), par chauffeur, par origine (site / client à moi) et par type de transport.
 
 ## Sécurité
 - Row Level Security sur toutes les tables : une société ne voit que ses données.

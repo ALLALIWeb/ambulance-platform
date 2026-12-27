@@ -4,7 +4,7 @@ import CompanyForm from "@/components/dash/CompanyForm";
 import { PageHeader } from "@/components/ui/form";
 
 export default async function Settings({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ saved?: string }> }) {
-  const { locale, d, company } = await dashCtx(params);
+  const { locale, d, company } = await dashCtx(params, "owner");
   const { saved } = await searchParams;
   return (
     <>

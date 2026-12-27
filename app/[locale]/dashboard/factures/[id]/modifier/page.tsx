@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/ui/form";
 
 export default async function EditInvoice({ params }: { params: Promise<{ locale: string; id: string }> }) {
   const p = await params;
-  const { locale, d, supabase, company } = await dashCtx(Promise.resolve(p));
+  const { locale, d, supabase, company } = await dashCtx(Promise.resolve(p), "account");
   const [{ data }, { data: clients }] = await Promise.all([
     supabase.from("invoices").select("*, invoice_items(*)").eq("id", p.id).eq("company_id", company.id).maybeSingle(),
     supabase.from("clients").select("id, name, ice, address").eq("company_id", company.id).order("name"),

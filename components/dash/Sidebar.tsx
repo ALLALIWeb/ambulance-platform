@@ -5,22 +5,30 @@ import { useState } from "react";
 import type { Dict } from "@/lib/i18n";
 import { AmbulanceIcon, FileIcon, PinIcon, HomeIcon, MenuIcon, ReceiptIcon, RouteIcon, SettingsIcon, UsersIcon, BuildingIcon, ClockIcon } from "../icons";
 
-export default function Sidebar({ locale, d, companyName, isAdmin, logout }: { locale: string; d: Dict; companyName: string; isAdmin: boolean; logout: React.ReactNode }) {
+type Access = { owner: boolean; admin: boolean; dispatch: boolean; account: boolean };
+
+export default function Sidebar({ locale, d, companyName, isAdmin, logout, access, unread = 0, drives = false }: {
+  locale: string; d: Dict; companyName: string; isAdmin: boolean; logout: React.ReactNode; access: Access; unread?: number; drives?: boolean;
+}) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const base = `/${locale}/dashboard`;
-  const items = [
-    { href: base, label: d.dash.overview, icon: <HomeIcon /> },
-    { href: `${base}/direct`, label: d.live.nav, icon: <PinIcon /> },
-    { href: `${base}/vehicules`, label: d.dash.vehicles, icon: <AmbulanceIcon /> },
-    { href: `${base}/chauffeurs`, label: d.dash.drivers, icon: <UsersIcon /> },
-    { href: `${base}/documents`, label: d.dash.documents, icon: <FileIcon /> },
-    { href: `${base}/paiements`, label: d.dash.payments, icon: <ClockIcon /> },
-    { href: `${base}/courses`, label: d.dash.trips, icon: <RouteIcon /> },
-    { href: `${base}/clients`, label: d.dash.clients, icon: <BuildingIcon /> },
-    { href: `${base}/factures`, label: d.dash.invoices, icon: <ReceiptIcon /> },
-    { href: `${base}/parametres`, label: d.dash.settings, icon: <SettingsIcon /> },
+  const all: { href: string; label: string; icon: React.ReactNode; need: keyof Access | "any"; badge?: number }[] = [
+    { href: base, label: d.dash.overview, icon: <HomeIcon />, need: "account", badge: unread },
+    { href: `${base}/direct`, label: d.live.nav, icon: <PinIcon />, need: "dispatch" },
+    { href: `${base}/courses`, label: d.dash.trips, icon: <RouteIcon />, need: "dispatch" },
+    { href: `${base}/vehicules`, label: d.dash.vehicles, icon: <AmbulanceIcon />, need: "admin" },
+    { href: `${base}/chauffeurs`, label: d.dash.drivers, icon: <UsersIcon />, need: "admin" },
+    { href: `${base}/documents`, label: d.dash.documents, icon: <FileIcon />, need: "admin" },
+    { href: `${base}/clients`, label: d.dash.clients, icon: <BuildingIcon />, need: "any" },
+    { href: `${base}/contrats`, label: d.v1.contracts, icon: <FileIcon />, need: "account" },
+    { href: `${base}/factures`, label: d.dash.invoices, icon: <ReceiptIcon />, need: "account" },
+    { href: `${base}/paiements`, label: d.dash.payments, icon: <ClockIcon />, need: "account" },
+    { href: `${base}/statistiques`, label: d.v1.stats, icon: <HomeIcon />, need: "account" },
+    { href: `${base}/equipe`, label: d.v1.team, icon: <UsersIcon />, need: "owner" },
+    { href: `${base}/parametres`, label: d.dash.settings, icon: <SettingsIcon />, need: "owner" },
   ];
+  const items = all.filter((it) => it.need === "any" || access[it.need] || (it.href === base && access.admin));
   const nav = (
     <nav className="flex flex-col gap-1">
       {items.map((it) => {
@@ -29,9 +37,15 @@ export default function Sidebar({ locale, d, companyName, isAdmin, logout }: { l
           <Link key={it.href} href={it.href} onClick={() => setOpen(false)}
             className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium ${active ? "bg-brand-600 text-white" : "text-slate-300 hover:bg-white/5 hover:text-white"}`}>
             <span className="[&_svg]:h-[18px] [&_svg]:w-[18px]">{it.icon}</span>{it.label}
+            {!!it.badge && <span className="ms-auto rounded-full bg-red-500 px-2 text-xs font-bold text-white">{it.badge}</span>}
           </Link>
         );
       })}
+      {drives && (
+        <Link href={`/${locale}/chauffeur`} className="mt-4 flex items-center gap-3 rounded-xl bg-white/5 px-3 py-2.5 text-sm font-medium text-white hover:bg-white/10">
+          <span className="[&_svg]:h-[18px] [&_svg]:w-[18px]"><AmbulanceIcon /></span>{d.v1.driverSpace}
+        </Link>
+      )}
       {isAdmin && (
         <Link href={`/${locale}/admin`} className="mt-4 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-amber-300 hover:bg-white/5">
           {d.nav.admin}

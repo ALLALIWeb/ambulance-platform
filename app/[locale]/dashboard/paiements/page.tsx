@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { dashCtx } from "@/lib/dash";
 import { t } from "@/lib/i18n";
-import { PAYMENT_ALERT_DAYS, PAYMENT_REPEATS } from "@/lib/constants";
+import { PAYMENT_ALERT_DAYS, PAYMENT_CATEGORIES, PAYMENT_REPEATS } from "@/lib/constants";
 import type { Payment } from "@/lib/types";
 import { daysUntil, formatDate, formatMAD } from "@/lib/utils";
 import { markPaymentPaid, savePayment } from "../actions";
@@ -12,13 +12,15 @@ import { SubmitButton } from "@/components/ui/client";
 import { PlusIcon } from "@/components/icons";
 
 export default async function Payments({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ edit?: string; new?: string }> }) {
-  const { locale, d, supabase, company } = await dashCtx(params);
+  const { locale, d, supabase, company } = await dashCtx(params, "account");
   const sp = await searchParams;
   const base = `/${locale}/dashboard/paiements`;
   const since = new Date(Date.now() - 60 * 86_400_000).toISOString().slice(0, 10);
   const { data } = await supabase.from("payments").select("*").eq("company_id", company.id)
     .or(`paid_on.is.null,paid_on.gte.${since}`).order("due_on");
   const all = (data ?? []) as Payment[];
+  const { data: vData } = await supabase.from("vehicles").select("id, plate").eq("company_id", company.id).order("plate");
+  const vehicles = (vData ?? []) as { id: string; plate: string }[];
   const open = all.filter((x) => !x.paid_on);
   const paid = all.filter((x) => x.paid_on).sort((a, b) => b.paid_on!.localeCompare(a.paid_on!)).slice(0, 15);
   const editing = sp.edit ? all.find((x) => x.id === sp.edit) : undefined;
@@ -39,6 +41,8 @@ export default async function Payments({ params, searchParams }: { params: Promi
           <Field label={p.amount} name="amount" type="number" min="0" step="0.01" dir="ltr" defaultValue={editing?.amount} />
           <Field label={p.due_on} name="due_on" type="date" required dir="ltr" defaultValue={editing?.due_on} />
           <Select label={p.repeat} name="repeat" defaultValue={editing?.repeat ?? "none"} options={PAYMENT_REPEATS.map((r) => ({ value: r, label: p[`r_${r}`] }))} />
+          <Select label={d.v1.category} name="category" emptyLabel="—" defaultValue={editing?.category} options={PAYMENT_CATEGORIES.map((c) => ({ value: c, label: d.v1[`cat_${c}`] }))} />
+          <Select label={d.v1.forVehicle} name="vehicle_id" emptyLabel="—" defaultValue={editing?.vehicle_id} options={vehicles.map((v) => ({ value: v.id, label: v.plate }))} />
           <TextArea label={p.notes} name="notes" defaultValue={editing?.notes} className="sm:col-span-2 lg:col-span-3" />
         </FormCard>
       )}

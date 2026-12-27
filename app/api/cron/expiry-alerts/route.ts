@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { ALERT_DAYS } from "@/lib/constants";
+import { ALERT_DAYS, planForFleet } from "@/lib/constants";
 import { toWhatsAppNumber } from "@/lib/utils";
 import { sendPushToUsers } from "@/lib/push";
 
@@ -51,6 +51,7 @@ export async function GET(req: NextRequest) {
     .lt("created_at", new Date(Date.now() - 30 * 86_400_000).toISOString()).neq("customer_phone", "")
     .not("status", "in", "(pending,accepted,onboard)");
   if (purgeError) console.error("[demandes] anonymisation :", purgeError.message);
+  const monthly = await monthlyInvoices(supabase);
   const limit = new Date(Date.now() + ALERT_DAYS * 86_400_000).toISOString().slice(0, 10);
   const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
 
@@ -88,5 +89,30 @@ export async function GET(req: NextRequest) {
     }
     results.push({ company: c.name, docs: rows.length, sent, push });
   }
-  return NextResponse.json({ companies: results.length, results });
+  return NextResponse.json({ companies: results.length, results, monthly });
+}
+
+/**
+ * Le 1er du mois : factures (et relevés) du mois passé, en brouillon, pour les contrats actifs
+ * des sociétés en formule payante. La base ne refait jamais un mois déjà facturé.
+ */
+async function monthlyInvoices(supabase: ReturnType<typeof createAdminClient>) {
+  const now = new Date();
+  if (now.getUTCDate() !== 1) return null;
+  const prev = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)).toISOString().slice(0, 10);
+  const { data: rows, error } = await supabase.from("contracts").select("company_id, companies!inner(status, is_demo)")
+    .eq("active", true).eq("companies.is_demo", false).neq("companies.status", "suspended");
+  if (error) {
+    console.error("[factures du mois]", error.message);
+    return { error: error.message };
+  }
+  const done: { company: string; invoices: number }[] = [];
+  for (const company of new Set((rows ?? []).map((r) => r.company_id as string))) {
+    const { count } = await supabase.from("vehicles").select("id", { count: "exact", head: true }).eq("company_id", company);
+    if (!planForFleet(count ?? 0).paid) continue;
+    const { data, error: e } = await supabase.rpc("company_month", { p_company: company, p_period: prev });
+    if (e) console.error("[factures du mois]", company, e.message);
+    else done.push({ company, invoices: Number(data ?? 0) });
+  }
+  return { period: prev, done };
 }

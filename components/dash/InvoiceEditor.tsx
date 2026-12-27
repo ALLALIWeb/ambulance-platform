@@ -10,7 +10,7 @@ type Line = { description: string; quantity: number | string; unit_price: number
 type ClientOpt = { id: string; name: string; ice: string | null; address: string | null };
 
 export type InvoiceDraft = {
-  id?: string; kind: "invoice" | "quote"; client_id?: string | null; client_name?: string; client_ice?: string | null; client_address?: string | null;
+  id?: string; kind: "invoice" | "quote" | "order" | "statement"; client_id?: string | null; client_name?: string; client_ice?: string | null; client_address?: string | null;
   issue_date: string; due_date?: string | null; tva_rate: number; payment_method?: string | null; notes?: string | null; items: Line[];
 };
 
