@@ -4,7 +4,7 @@ import { getDict } from "@/lib/i18n";
 import { getSession } from "@/lib/auth";
 import { getCities, cityName } from "@/lib/cities";
 import { getDemoCompanyId } from "@/lib/demo";
-import { fetchAll } from "@/lib/fetch-all";
+import { fetchAll, fetchAllParallel } from "@/lib/fetch-all";
 import { formatDate, formatMAD } from "@/lib/utils";
 import { Empty } from "@/components/ui/form";
 import DailyBars from "@/components/dash/DailyBars";
@@ -30,7 +30,10 @@ export default async function AdminDashboard({ params }: { params: Promise<{ loc
 
   const [companies, events, drivers, trips, accounts, cities] = await Promise.all([
     fetchAll<Company>((from, to) => supabase.from("companies").select("id, name, city_slug, phone, status, subscription_until, featured_until, created_at, vehicles(count)").eq("is_demo", demo).order("created_at", { ascending: false }).order("id").range(from, to)),
-    fetchAll<Event>((from, to) => supabase.from("contact_events").select("company_id, kind, created_at, companies!inner(is_demo)").eq("companies.is_demo", demo).gte("created_at", since30).order("id").range(from, to)),
+    fetchAllParallel<Event>(
+      () => supabase.from("contact_events").select("id, companies!inner(is_demo)", { count: "exact", head: true }).eq("companies.is_demo", demo).gte("created_at", since30),
+      (from, to) => supabase.from("contact_events").select("company_id, kind, created_at, companies!inner(is_demo)").eq("companies.is_demo", demo).gte("created_at", since30).order("id").range(from, to),
+    ),
     supabase.from("drivers").select("id, companies!inner(is_demo)", { count: "exact", head: true }).eq("active", true).eq("companies.is_demo", demo),
     supabase.from("trips").select("id, companies!inner(is_demo)", { count: "exact", head: true }).eq("status", "done").eq("companies.is_demo", demo).gte("trip_date", since30),
     supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "company"),

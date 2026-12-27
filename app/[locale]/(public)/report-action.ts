@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { cleanPhone, ipHash } from "@/lib/request";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { NEW_PHONE_MARK } from "@/lib/report";
 
 export type ReportState = { ok?: boolean; claim?: boolean; error?: "phone" | "many" | "failed" };
 const Body = z.object({
@@ -15,6 +16,13 @@ export async function sendReport(_: ReportState, f: FormData): Promise<ReportSta
   const parsed = Body.safeParse(Object.fromEntries(["company", "kind", "name", "phone", "message"].map((k) => [k, String(f.get(k) ?? "")])));
   if (!parsed.success) return { error: "failed" };
   const b = parsed.data;
+  // « Le numéro a changé ? » : le nouveau numéro va dans le message, sous une forme que l'admin peut appliquer.
+  const rawNew = String(f.get("new_phone") ?? "").trim();
+  if (rawNew) {
+    const fresh = cleanPhone(rawNew);
+    if (!fresh || b.kind !== "wrong_info") return { error: "phone" };
+    b.message = `${NEW_PHONE_MARK} : ${fresh}${b.message ? `\n${b.message}` : ""}`.slice(0, 500);
+  }
   const owner = b.kind === "claim" || b.kind === "remove";
   const phone = cleanPhone(b.phone);
   if (!phone && (owner || b.phone.trim())) return { error: "phone" };
