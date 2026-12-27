@@ -14,7 +14,12 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  // 2) Rafraîchissement de la session Supabase
+  // 2) Visiteur sans session sur une page publique : rien à vérifier, on ne fait pas d'appel réseau.
+  const section = pathname.split("/")[2];
+  const protectedSection = section === "dashboard" || section === "admin" || section === "onboarding" || section === "chauffeur";
+  if (!protectedSection && !request.cookies.getAll().some((c) => c.name.startsWith("sb-"))) return NextResponse.next();
+
+  // 3) Rafraîchissement de la session Supabase
   let response = NextResponse.next({ request });
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -32,9 +37,8 @@ export async function middleware(request: NextRequest) {
   );
   const { data: { user } } = await supabase.auth.getUser();
 
-  // 3) Espaces protégés
-  const section = pathname.split("/")[2];
-  if (!user && (section === "dashboard" || section === "admin" || section === "onboarding" || section === "chauffeur")) {
+  // 4) Espaces protégés
+  if (!user && protectedSection) {
     const url = request.nextUrl.clone();
     url.pathname = `/${first}/connexion`;
     url.searchParams.set("next", pathname);

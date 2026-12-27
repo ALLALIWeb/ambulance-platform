@@ -72,7 +72,8 @@ export async function requireCompany(locale: Locale, need: Need = "any") {
   return { ...s, company, access };
 }
 
-export async function requireDriver(locale: Locale) {
+/** Mis en cache pour la requête : la mise en page et la page du chauffeur le demandent toutes les deux. */
+export const requireDriver = cache(async (locale: Locale) => {
   const s = await requireUser(locale);
   type DriverRow = import("@/lib/types").Driver & { companies: { name: string; phone: string } };
   const demo = await getDemoCompanyId();
@@ -86,7 +87,7 @@ export async function requireDriver(locale: Locale) {
   if (!driver && s.profile?.role !== "driver") redirect(`/${locale}/dashboard`);
   if (!driver) redirect(`/${locale}/connexion?inactive=1`);
   return { ...s, driver: driver as DriverRow, demo: false };
-}
+});
 
 export async function requireAdmin(locale: Locale) {
   const s = await requireUser(locale);

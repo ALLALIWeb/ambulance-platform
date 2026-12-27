@@ -118,15 +118,18 @@ export default async function DriverHome({ params, searchParams }: { params: Pro
   const { supabase, driver, demo } = await requireDriver(locale);
 
   const startOfDay = new Date(); startOfDay.setHours(0, 0, 0, 0);
-  const [{ data: tripsData }, { data: vehiclesData }, { data: docsData }, { data: contractsData }] = await Promise.all([
+  // Chaque écran ne charge que ce qu'il montre : l'écran principal reste léger et rapide.
+  const view = sp.view === "new" || sp.view === "problem" || sp.view === "more" ? sp.view : "home";
+  const none = Promise.resolve({ data: null });
+  const [{ data: tripsData }, { data: vehiclesData }, { data: docsData }, { data: contractsData }, photos] = await Promise.all([
     supabase.from("trips").select("*").eq("driver_id", driver.id).neq("status", "cancelled")
       .or(`status.in.(planned,in_progress),trip_date.gte.${startOfDay.toISOString()}`).order("trip_date"),
     supabase.from("vehicles").select("*").eq("company_id", driver.company_id).order("plate"),
-    supabase.from("documents").select("id, kind, expires_on").eq("driver_id", driver.id).order("expires_on"),
-    supabase.from("contracts").select("id, kind, reference, clients(name)").eq("company_id", driver.company_id).eq("active", true).order("created_at"),
+    view === "more" ? supabase.from("documents").select("id, kind, expires_on").eq("driver_id", driver.id).order("expires_on") : none,
+    view === "new" ? supabase.from("contracts").select("id, kind, reference, clients(name)").eq("company_id", driver.company_id).eq("active", true).order("created_at") : none,
+    view === "more" ? driverPhotoUrls(driver) : Promise.resolve(null),
   ]);
   const contracts = (contractsData ?? []) as unknown as (Pick<Contract, "id" | "kind" | "reference"> & { clients: { name: string } | null })[];
-  const photos = await driverPhotoUrls(driver);
   const trips = (tripsData ?? []) as Trip[];
   const vehicles = (vehiclesData ?? []) as Vehicle[];
   const vOf = (id: string | null) => vehicles.find((v) => v.id === id);
@@ -148,7 +151,7 @@ export default async function DriverHome({ params, searchParams }: { params: Pro
     </select>
   );
 
-  if (sp.view === "new") {
+  if (view === "new") {
     const agIcons: Record<string, string> = { direct: "💵", location: "📝", convention: "🏥", assistance: "🛡️" };
     return (
       <form action={createTrip} className="group space-y-5">
@@ -189,7 +192,7 @@ export default async function DriverHome({ params, searchParams }: { params: Pro
     );
   }
 
-  if (sp.view === "problem") {
+  if (view === "problem") {
     const icons: Record<string, string> = { panne: "🔧", accident: "💥", manque: "📦", autre: "❓" };
     return (
       <form action={reportProblem} encType="multipart/form-data" className="space-y-5">
@@ -209,99 +212,121 @@ export default async function DriverHome({ params, searchParams }: { params: Pro
     );
   }
   const stCls: Record<string, string> = { available: "bg-emerald-600 text-white", busy: "bg-blue-600 text-white", maintenance: "bg-slate-700 text-white" };
+  // Courses terminées où il manque encore l'argent reçu ou la prise en charge.
+  const incomplete = done.filter((t) => (t.agreement === "direct" && !t.cash_received_at) || (t.agreement === "assistance" && (!t.pec_number || !t.pec_photo_path)));
 
-  return (
-    <div className="space-y-6">
-      {flash?.text && <p className={`rounded-xl p-3 text-center font-semibold ${flash.cls}`}>{flash.text}</p>}
-      <div className="grid grid-cols-2 gap-3">
-        <Link href={`${back}?view=new`} className="flex min-h-24 flex-col items-center justify-center gap-1 rounded-2xl bg-brand-600 p-4 text-center text-lg font-extrabold text-white shadow-sm active:scale-95">
-          <span className="text-3xl">➕</span>{v1.newTrip}
-        </Link>
-        <Link href={`${back}?view=problem`} className="flex min-h-24 flex-col items-center justify-center gap-1 rounded-2xl bg-red-600 p-4 text-center text-lg font-extrabold text-white shadow-sm active:scale-95">
-          <span className="text-3xl">⚠️</span>{v1.problem}
-        </Link>
-      </div>
-      <DriverLive d={d} vehicles={vehicles.map(({ id, plate, status }) => ({ id, plate, status }))} demoDriver={demo ? driver.id : null} hasRide={live} />
-
-      {myVehicle && (
+  if (view === "more") {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between"><h1 className="text-xl font-extrabold">🚑 {v1.moreDriver}</h1><Link href={back} className="btn-ghost">{v1.back}</Link></div>
+        {flash?.text && <p className={`rounded-xl p-3 text-center font-semibold ${flash.cls}`}>{flash.text}</p>}
+        {myVehicle && (
+          <section className="card p-4">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="font-bold">{a.myVehicle}</h2>
+              <span className="font-semibold" dir="ltr">{myVehicle.plate}</span>
+            </div>
+            <form action={setVehicleStatus} className="grid grid-cols-3 gap-2">
+              <input type="hidden" name="locale" value={locale} /><input type="hidden" name="id" value={myVehicle.id} />
+              {VEHICLE_STATUSES.map((s) => (
+                <button key={s} name="status" value={s} className={`btn py-3 ${myVehicle.status === s ? stCls[s] : "bg-white text-slate-600 ring-1 ring-slate-200"}`}>
+                  {d.vehicle[`st_${s}`]}
+                </button>
+              ))}
+            </form>
+          </section>
+        )}
         <section className="card p-4">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="font-bold">{a.myVehicle}</h2>
-            <span className="font-semibold" dir="ltr">{myVehicle.plate}</span>
-          </div>
-          <form action={setVehicleStatus} className="grid grid-cols-3 gap-2">
-            <input type="hidden" name="locale" value={locale} /><input type="hidden" name="id" value={myVehicle.id} />
-            {VEHICLE_STATUSES.map((s) => (
-              <button key={s} name="status" value={s} className={`btn btn-sm ${myVehicle.status === s ? stCls[s] : "bg-white text-slate-600 ring-1 ring-slate-200"}`}>
-                {d.vehicle[`st_${s}`]}
-              </button>
-            ))}
+          <h2 className="font-bold">{a.odometer}</h2>
+          <p className="mt-1 text-sm text-slate-600">{a.odometerHelp}</p>
+          <form action={setOdometer} className="mt-3 space-y-3">
+            <input type="hidden" name="locale" value={locale} />
+            {myVehicle ? <input type="hidden" name="id" value={myVehicle.id} /> : (
+              <select name="id" required className="input text-lg" aria-label={d.vehicle.plate} defaultValue="">
+                <option value="" disabled>{d.vehicle.plate}</option>
+                {vehicles.map((v) => <option key={v.id} value={v.id}>{v.plate}</option>)}
+              </select>
+            )}
+            {myVehicle?.odometer_km != null && <p className="text-sm text-slate-500">{t(a.odometerNow, { km: formatKm(myVehicle.odometer_km, locale) })}</p>}
+            <input name="km" type="number" inputMode="numeric" min="0" step="1" required placeholder="123456" dir="ltr" className="input text-center text-2xl font-bold tracking-wider" aria-label={a.odometer} />
+            <SubmitButton className="btn w-full bg-slate-900 py-3 text-base text-white hover:bg-slate-800">{a.odometerSave}</SubmitButton>
           </form>
         </section>
-      )}
-
-      {current.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="font-bold text-amber-700">{a.current}</h2>
-          {current.map((t) => <TripCard key={t.id} trip={t} vehicle={vOf(t.vehicle_id)} vehicles={vehicles} d={d} locale={locale} emphasis />)}
-        </section>
-      )}
-
-      <section className="space-y-3">
-        <h2 className="font-bold">{a.upcoming}</h2>
-        {upcoming.length === 0 ? <p className="card p-6 text-center text-sm text-slate-500">{a.none}</p>
-          : upcoming.map((t) => <TripCard key={t.id} trip={t} vehicle={vOf(t.vehicle_id)} vehicles={vehicles} d={d} locale={locale} />)}
-      </section>
-
-      <section className="card p-4">
-        <h2 className="font-bold">{a.odometer}</h2>
-        <p className="mt-1 text-sm text-slate-600">{a.odometerHelp}</p>
-        <form action={setOdometer} className="mt-3 space-y-3">
-          <input type="hidden" name="locale" value={locale} />
-          {myVehicle ? <input type="hidden" name="id" value={myVehicle.id} /> : (
-            <select name="id" required className="input text-lg" aria-label={d.vehicle.plate} defaultValue="">
-              <option value="" disabled>{d.vehicle.plate}</option>
-              {vehicles.map((v) => <option key={v.id} value={v.id}>{v.plate}</option>)}
-            </select>
-          )}
-          {myVehicle?.odometer_km != null && <p className="text-sm text-slate-500">{t(a.odometerNow, { km: formatKm(myVehicle.odometer_km, locale) })}</p>}
-          <input name="km" type="number" inputMode="numeric" min="0" step="1" required placeholder="123456" dir="ltr" className="input text-center text-2xl font-bold tracking-wider" aria-label={a.odometer} />
-          <SubmitButton className="btn w-full bg-slate-900 py-3 text-base text-white hover:bg-slate-800">{a.odometerSave}</SubmitButton>
-        </form>
-      </section>
-
-      {done.length > 0 && (
-        <section className="space-y-2">
-          <h2 className="font-bold text-slate-500">{a.doneToday} · {done.length}</h2>
-          {done.map((t) => (t.agreement === "direct" && !t.cash_received_at) || (t.agreement === "assistance" && (!t.pec_number || !t.pec_photo_path))
-            ? <TripCard key={t.id} trip={t} vehicle={vOf(t.vehicle_id)} vehicles={vehicles} d={d} locale={locale} />
-            : (
-            <div key={t.id} className="card flex items-center justify-between gap-3 p-3 text-sm opacity-80">
-              <span className="truncate">{t.pickup} → {t.dropoff}</span>
-              <span className="badge bg-emerald-100 text-emerald-700">{d.trip.st_done}</span>
-            </div>
-          ))}
-        </section>
-      )}
-
-      <section className="card p-4">
-        <h2 className="mb-2 font-bold">{d.photos.title}</h2>
-        <DriverPhotos driverId={driver.id} urls={photos} d={d} locale={locale} />
-      </section>
-
-      {(docsData ?? []).length > 0 && (
-        <section className="card p-4">
-          <h2 className="mb-2 font-bold">{a.myDocs}</h2>
-          <ul className="divide-y divide-slate-100 text-sm">
-            {(docsData ?? []).map((x) => (
-              <li key={x.id} className="flex items-center justify-between gap-2 py-2">
-                <span>{d.doc[`k_${x.kind}` as keyof typeof d.doc]} · {formatDate(x.expires_on, locale)}</span>
-                <DocStatus expires={x.expires_on} d={d} />
-              </li>
+        {done.length > 0 && (
+          <section className="space-y-2">
+            <h2 className="font-bold text-slate-500">{a.doneToday} · {done.length}</h2>
+            {done.map((t) => (
+              <div key={t.id} className="card flex items-center justify-between gap-3 p-3 text-sm">
+                <span className="truncate">{t.pickup} → {t.dropoff}</span>
+                <span className="badge bg-emerald-100 text-emerald-700">{d.trip.st_done}</span>
+              </div>
             ))}
-          </ul>
+          </section>
+        )}
+        <section className="card p-4">
+          <h2 className="mb-2 font-bold">{d.photos.title}</h2>
+          <DriverPhotos driverId={driver.id} urls={photos ?? {}} d={d} locale={locale} />
+        </section>
+        {(docsData ?? []).length > 0 && (
+          <section className="card p-4">
+            <h2 className="mb-2 font-bold">{a.myDocs}</h2>
+            <ul className="divide-y divide-slate-100 text-sm">
+              {(docsData ?? []).map((x) => (
+                <li key={x.id} className="flex items-center justify-between gap-2 py-2">
+                  <span>{d.doc[`k_${x.kind}` as keyof typeof d.doc]} · {formatDate(x.expires_on, locale)}</span>
+                  <DocStatus expires={x.expires_on} d={d} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+    );
+  }
+
+  // Écran principal : une seule mission à la fois, avec de gros boutons.
+  const mission = current[0] ?? upcoming[0];
+  const others = [...current.slice(1), ...upcoming.filter((t) => t.id !== mission?.id)];
+  const big = "flex min-h-24 flex-col items-center justify-center gap-1 rounded-2xl p-4 text-center text-lg font-extrabold text-white shadow-sm active:scale-95";
+
+  return (
+    <div className="space-y-5">
+      {flash?.text && <p className={`rounded-xl p-3 text-center font-semibold ${flash.cls}`}>{flash.text}</p>}
+      <DriverLive d={d} vehicles={vehicles.map(({ id, plate, status }) => ({ id, plate, status }))} demoDriver={demo ? driver.id : null} hasRide={live} />
+
+      <section className="space-y-2">
+        <h2 className="text-lg font-extrabold">{v1.myMission}</h2>
+        {mission
+          ? <TripCard trip={mission} vehicle={vOf(mission.vehicle_id)} vehicles={vehicles} d={d} locale={locale} emphasis={mission.status === "in_progress"} />
+          : <p className="card p-8 text-center text-lg font-semibold text-slate-500">{v1.noMission}</p>}
+      </section>
+
+      <div className="grid grid-cols-2 gap-3">
+        <Link href={`${back}?view=new`} className={`${big} bg-brand-600`}><span className="text-3xl">➕</span>{v1.newTrip}</Link>
+        <Link href={`${back}?view=problem`} className={`${big} bg-red-600`}><span className="text-3xl">⚠️</span>{v1.problem}</Link>
+      </div>
+
+      {incomplete.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="font-bold text-amber-700">{v1.toComplete} · {incomplete.length}</h2>
+          {incomplete.map((t) => <TripCard key={t.id} trip={t} vehicle={vOf(t.vehicle_id)} vehicles={vehicles} d={d} locale={locale} />)}
         </section>
       )}
+
+      {others.length > 0 && (
+        <details className="group">
+          <summary className="card flex cursor-pointer list-none items-center justify-between p-4 font-bold">
+            {v1.nextMissions} · {others.length}<span className="transition group-open:rotate-90">›</span>
+          </summary>
+          <div className="mt-3 space-y-3">
+            {others.map((t) => <TripCard key={t.id} trip={t} vehicle={vOf(t.vehicle_id)} vehicles={vehicles} d={d} locale={locale} />)}
+          </div>
+        </details>
+      )}
+
+      <Link href={`${back}?view=more`} className="card flex items-center justify-between p-4 font-bold">
+        <span>🚑 {v1.moreDriver}{myVehicle ? <span className="ms-2 font-normal text-slate-500" dir="ltr">{myVehicle.plate}</span> : null}</span><span>›</span>
+      </Link>
     </div>
   );
 }

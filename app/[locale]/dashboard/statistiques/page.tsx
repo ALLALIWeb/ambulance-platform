@@ -42,11 +42,29 @@ export default async function Stats({ params, searchParams }: { params: Promise<
   const plan = planForFleet(vehicles.length);
 
   if (!plan.paid) {
+    // Formule gratuite : les chiffres de base du mois (ceux qui étaient sur l'accueil), le détail reste payant.
+    const done = (tRes.data ?? []) as { amount: number }[];
+    const ev = eRes.data ?? [];
+    const basic = [
+      { label: d.dash.statCalls.replace(/\s*\(.*\)/, ""), value: ev.filter((e) => e.kind === "call").length },
+      { label: d.dash.statWhatsapp.replace(/\s*\(.*\)/, ""), value: ev.filter((e) => e.kind === "whatsapp").length },
+      { label: v1.tripsDone, value: done.length },
+      { label: v1.revenue, value: formatMAD(done.reduce((s, x) => s + Number(x.amount ?? 0), 0), locale) },
+    ];
     return (
-      <>
-        <PageHeader title={v1.stats} />
+      <div className="space-y-6">
+        <PageHeader title={v1.stats}>
+          <Link href={`${base}?month=${shift(-1)}`} className="btn-outline btn-sm">‹</Link>
+          <span className="min-w-24 self-center text-center font-semibold" dir="ltr">{month}</span>
+          <Link href={`${base}?month=${shift(1)}`} className="btn-outline btn-sm">›</Link>
+        </PageHeader>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {basic.map((c) => (
+            <div key={c.label} className="card p-5"><div className="text-xs font-medium uppercase tracking-wide text-slate-500">{c.label}</div><div className="mt-2 text-2xl font-extrabold">{c.value}</div></div>
+          ))}
+        </div>
         <div className="card p-8 text-center"><p className="font-semibold">{v1.paidOnly}</p><p className="mt-2 text-sm text-slate-500">{v1.statsTeaser}</p></div>
-      </>
+      </div>
     );
   }
 
