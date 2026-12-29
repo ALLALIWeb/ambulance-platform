@@ -8,13 +8,13 @@ import { AmbulanceIcon } from "../icons";
 export default async function Header({ locale, d }: { locale: Locale; d: Dict }) {
   const { user, profile } = await getSession();
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
+    <header className="sticky top-0 z-30 border-b border-slate-200/60 bg-white/80 backdrop-blur-xl">
       <div className="container-page flex h-16 items-center justify-between gap-4">
         <Link href={`/${locale}`} className="flex items-center gap-2 font-extrabold tracking-tight">
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand-600 text-white">
+          <span className="grid h-10 w-10 place-items-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-brand">
             <AmbulanceIcon />
           </span>
-          <span className="text-lg max-[400px]:sr-only">{d.meta.siteName}</span>
+          <span className="text-lg leading-tight text-slate-900 max-[400px]:sr-only">{d.meta.siteName}</span>
         </Link>
         <nav className="flex items-center gap-1">
           <LangSwitcher locale={locale} />

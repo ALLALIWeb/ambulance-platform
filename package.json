@@ -13,6 +13,8 @@
     "@capacitor/app": "^9.0.2",
     "@capacitor/core": "^9.2.0",
     "@capacitor/push-notifications": "^9.0.2",
+    "@fontsource-variable/noto-sans-arabic": "^6.0.0",
+    "@fontsource-variable/plus-jakarta-sans": "^6.0.1",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.1",
     "leaflet": "^1.9.4",

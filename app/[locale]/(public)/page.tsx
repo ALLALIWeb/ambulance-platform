@@ -28,40 +28,42 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(siteLd).replace(/</g, "\\u003c") }} />
       <MapExplorer d={d} locale={locale} title={d.home.heroTitle} cities={cities} companies={companies} demo={!!demoId} />
 
-      <div className="container-page relative z-10 space-y-14 bg-slate-50 py-12">
+      <div className="container-page relative z-10 space-y-16 bg-[#f6f7fb] py-14">
         <section id="villes" className="scroll-mt-20">
-          <h2 className="text-xl font-bold">{d.home.chooseCity}</h2>
+          <h2 className="text-2xl font-extrabold">{d.home.chooseCity}</h2>
           <div className="mt-4">
             <CityPicker cities={cities} majorSlugs={MAJOR_CITY_SLUGS} d={d} locale={locale} />
           </div>
         </section>
 
         <section>
-          <h2 className="text-xl font-bold">{d.home.howTitle}</h2>
+          <h2 className="text-2xl font-extrabold">{d.home.howTitle}</h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-3">
             {[
               { i: <LocateIcon />, t: d.home.how1, s: d.home.how1d },
               { i: <ShieldIcon />, t: d.home.how2, s: d.home.how2d },
               { i: <PhoneIcon />, t: d.home.how3, s: d.home.how3d },
             ].map((x, k) => (
-              <div key={k} className="card p-5">
-                <div className="grid h-10 w-10 place-items-center rounded-xl bg-brand-50 text-brand-600">{x.i}</div>
-                <h3 className="mt-3 font-semibold">{x.t}</h3>
+              <div key={k} className="card relative overflow-hidden p-6 transition hover:-translate-y-0.5 hover:shadow-lift">
+                <span aria-hidden className="absolute end-5 top-4 text-5xl font-extrabold text-slate-100">{k + 1}</span>
+                <div className="relative grid h-12 w-12 place-items-center rounded-2xl bg-brand-50 text-brand-600 ring-1 ring-brand-100">{x.i}</div>
+                <h3 className="relative mt-4 text-base font-bold">{x.t}</h3>
                 <p className="mt-1 text-sm text-slate-600">{x.s}</p>
               </div>
             ))}
           </div>
         </section>
 
-        <section className="card flex flex-col items-start gap-4 bg-slate-900 p-8 text-white sm:flex-row sm:items-center sm:justify-between">
+        <section className="relative flex flex-col items-start gap-5 overflow-hidden rounded-[2rem] bg-gradient-to-br from-brand-500 via-brand-600 to-rose-700 p-8 text-white shadow-lift sm:flex-row sm:items-center sm:justify-between sm:p-10">
+          <div aria-hidden className="pointer-events-none absolute -end-16 -top-20 h-64 w-64 rounded-full bg-white/10 blur-2xl" />
           <div className="flex items-center gap-4">
-            <div className="grid h-12 w-12 place-items-center rounded-xl bg-white/10"><BuildingIcon /></div>
+            <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white/15 ring-1 ring-white/25"><BuildingIcon /></div>
             <div>
-              <h2 className="text-lg font-bold">{d.nav.forCompanies}</h2>
-              <p className="text-sm text-slate-300">{d.auth.registerSubtitle}</p>
+              <h2 className="text-xl font-extrabold">{d.nav.forCompanies}</h2>
+              <p className="text-sm text-white/85">{d.auth.registerSubtitle}</p>
             </div>
           </div>
-          <Link href={`/${locale}/inscription`} className="btn-primary">{d.nav.register}</Link>
+          <Link href={`/${locale}/inscription`} className="btn relative bg-white text-brand-700 shadow-lift hover:bg-brand-50">{d.nav.register}</Link>
         </section>
       </div>
     </>

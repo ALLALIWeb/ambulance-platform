@@ -37,7 +37,7 @@ export default async function AdminCompanies({ params, searchParams }: { params:
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
           {tabs.map(([k, label]) => (
-            <Link key={k} href={`/${locale}/admin/societes${k ? `?status=${k}` : ""}`} className={`badge px-3 py-1.5 text-sm ${status === k ? "bg-slate-900 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"}`}>{label}</Link>
+            <Link key={k} href={`/${locale}/admin/societes${k ? `?status=${k}` : ""}`} className={`${status === k ? "chip-on" : "chip-off"}`}>{label}</Link>
           ))}
         </div>
         <form className="flex gap-2">

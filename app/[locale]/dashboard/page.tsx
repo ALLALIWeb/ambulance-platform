@@ -102,29 +102,29 @@ export default async function Overview({ params, searchParams }: { params: Promi
   const toHandle = openProblems.length + alerts.length;
 
   const tiles = [
-    { label: v1.inProgressNow, value: String(inProgress), href: `${base}/courses`, cls: inProgress ? "text-blue-700" : "" },
-    { label: v1.toDoToday, value: String(toDo), href: `${base}/courses`, cls: "" },
-    { label: v1.freeAmbulances, value: `${available} / ${vehicles.length}`, href: `${base}/vehicules`, cls: available ? "text-emerald-700" : "text-red-700" },
+    { label: v1.inProgressNow, value: String(inProgress), href: `${base}/courses`, cls: inProgress ? "text-blue-700" : "", dot: "bg-blue-500", tint: "from-blue-50" },
+    { label: v1.toDoToday, value: String(toDo), href: `${base}/courses`, cls: "", dot: "bg-amber-500", tint: "from-amber-50" },
+    { label: v1.freeAmbulances, value: `${available} / ${vehicles.length}`, href: `${base}/vehicules`, cls: available ? "text-emerald-700" : "text-red-700", dot: available ? "bg-emerald-500" : "bg-red-500", tint: available ? "from-emerald-50" : "from-red-50" },
   ];
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">{d.dash.welcome}{profile?.full_name ? `, ${profile.full_name}` : ""}</h1>
+        <h1 className="text-2xl font-extrabold sm:text-3xl">{d.dash.welcome}{profile?.full_name ? `, ${profile.full_name}` : ""}</h1>
         <p className="text-sm text-slate-500">{v1.today} · {formatDate(today, locale)}</p>
       </div>
 
       <div className="grid grid-cols-3 gap-3">
         {tiles.map((s) => (
-          <Link key={s.label} href={s.href} className="card p-4 hover:ring-2 hover:ring-brand-200 sm:p-5">
-            <div className="text-xs font-medium text-slate-500 sm:text-sm">{s.label}</div>
-            <div className={`mt-1 text-3xl font-extrabold ${s.cls}`} dir="ltr">{s.value}</div>
+          <Link key={s.label} href={s.href} className={`card bg-gradient-to-b ${s.tint} to-white p-4 transition hover:-translate-y-0.5 hover:shadow-lift sm:p-5`}>
+            <div className="flex items-center gap-1.5 text-xs font-semibold leading-tight text-slate-500 sm:text-sm"><span className={`h-2 w-2 shrink-0 rounded-full ${s.dot}`} />{s.label}</div>
+            <div className={`mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl ${s.cls}`} dir="ltr">{s.value}</div>
           </Link>
         ))}
       </div>
 
       <section className="card p-5 sm:p-6">
-        <h2 className="text-lg font-bold">{v1.toHandle}{toHandle ? ` · ${toHandle}` : ""}</h2>
+        <h2 className="text-lg font-extrabold">{v1.toHandle}{toHandle ? ` · ${toHandle}` : ""}</h2>
         {toHandle === 0 ? (
           <p className="mt-3 flex items-center gap-2 text-emerald-700"><CheckIcon className="h-5 w-5" />{v1.nothingToHandle}</p>
         ) : (
@@ -141,7 +141,7 @@ export default async function Overview({ params, searchParams }: { params: Promi
             ))}
             {shown.map((a) => (
               <li key={a.key}>
-                <Link href={a.href} className="flex items-center justify-between gap-3 py-3 text-sm hover:bg-slate-50">
+                <Link href={a.href} className="-mx-2 flex items-center justify-between gap-3 rounded-2xl px-2 py-3 text-sm transition hover:bg-slate-50">
                   <div className="min-w-0">
                     <div className="font-medium">{a.title}</div>
                     <div className="truncate text-slate-500" dir="auto">{a.sub}</div>

@@ -83,7 +83,7 @@ export default async function Documents({ params, searchParams }: { params: Prom
       <div className="mb-4 flex flex-wrap gap-2">
         {filters.map((f) => (
           <Link key={f.key} href={f.key ? `${base}?state=${f.key}` : base}
-            className={`badge px-3 py-1.5 text-sm ${(sp.state ?? "") === f.key ? "bg-slate-900 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"}`}>{f.label}</Link>
+            className={`${(sp.state ?? "") === f.key ? "chip-on" : "chip-off"}`}>{f.label}</Link>
         ))}
       </div>
 

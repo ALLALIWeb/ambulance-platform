@@ -24,7 +24,7 @@ export default async function Invoices({ params, searchParams }: { params: Promi
       </PageHeader>
       <div className="mb-4 flex gap-2">
         {(["invoice", "quote", "order", "statement"] as const).map((x) => (
-          <Link key={x} href={`${base}?kind=${x}`} className={`badge px-3 py-1.5 text-sm ${k === x ? "bg-slate-900 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"}`}>{x === "order" ? d.v1.orders : x === "statement" ? d.v1.statements : t[x]}</Link>
+          <Link key={x} href={`${base}?kind=${x}`} className={`${k === x ? "chip-on" : "chip-off"}`}>{x === "order" ? d.v1.orders : x === "statement" ? d.v1.statements : t[x]}</Link>
         ))}
       </div>
       <div className="card overflow-x-auto">

@@ -22,9 +22,9 @@ export default async function DashLayout({ children, params }: { children: React
     <div className="flex items-center justify-between gap-2">
       <form action={logout}>
         <input type="hidden" name="locale" value={locale} />
-        <button className="text-sm text-slate-400 hover:text-white">{d.nav.logout}</button>
+        <button className="text-sm font-semibold text-slate-500 hover:text-brand-700">{d.nav.logout}</button>
       </form>
-      <LangSwitcher locale={locale} className="!text-slate-300 hover:!bg-white/10" />
+      <LangSwitcher locale={locale} />
     </div>
   );
 
@@ -34,8 +34,8 @@ export default async function DashLayout({ children, params }: { children: React
       <Sidebar locale={locale} d={d} companyName={company.name} isAdmin={profile?.role === "admin"} logout={logoutForm} access={access} unread={unread ?? 0} drives={!company.is_demo && (drives ?? 0) > 0} />
       <div className="min-w-0 flex-1">
         <DemoBanner d={d} locale={locale} />
-        {banner && <div className={`no-print px-6 py-3 text-sm font-medium ${banner[0]}`}>{banner[1]}</div>}
-        <div className="mx-auto max-w-6xl p-4 sm:p-8">{children}</div>
+        {banner && <div className={`no-print px-6 py-3 text-sm font-semibold ${banner[0]}`}>{banner[1]}</div>}
+        <div className="mx-auto max-w-6xl p-4 pb-28 sm:p-8 lg:pb-8">{children}</div>
       </div>
     </div>
   );

@@ -24,7 +24,7 @@ export default async function Page({ params }: P) {
   const verified = Boolean(user) && (await cookies()).get(RECOVERY_COOKIE)?.value === user!.id;
   return (
     <>
-      <h1 className="mb-6 text-2xl font-bold">{d.auth.resetTitle}</h1>
+      <h1 className="mb-6 text-2xl font-extrabold">{d.auth.resetTitle}</h1>
       {verified ? <ResetPasswordForm d={d} locale={locale} /> : <ExpiredLink d={d} locale={locale} />}
     </>
   );
