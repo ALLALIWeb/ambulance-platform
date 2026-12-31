@@ -6,7 +6,8 @@ export default function BrandMark({ size = "h-10 w-10" }: { size?: string }) {
   if (TENANT_LOGO) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={TENANT_LOGO} alt={TENANT_NAME} className={`${size} shrink-0 rounded-2xl border border-slate-200 bg-white object-contain p-1 shadow-sm`} />
+      // Logo souvent plus large que haut : même hauteur que le carré, largeur libre (max 9 rem).
+      <img src={TENANT_LOGO} alt={TENANT_NAME} className={`${size.split(" ").filter((c) => c.startsWith("h-")).join(" ")} w-auto max-w-[9rem] shrink-0 object-contain`} />
     );
   }
   return (
