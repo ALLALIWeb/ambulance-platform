@@ -8,12 +8,15 @@ const date = (days: number) => new Date(Date.now() + days * DAY).toISOString().s
 export const demoPhone = (n: number) => `06 00 00 ${String(Math.floor(n / 100) % 100).padStart(2, "0")} ${String(n % 100).padStart(2, "0")}`;
 
 /** Remplit une société de démo avec une activité entièrement fictive. */
-export async function seedDemoActivity(companyId: string, city: string, seed: number, fleet?: number) {
+export async function seedDemoActivity(companyId: string, city: string, seed: number, fleet?: number, track?: (table: string, ids: string[]) => Promise<void>) {
   const db = createAdminClient();
   const add = async <T extends object>(table: string, rows: T[]) => {
     const { data, error } = await db.from(table).insert(rows).select("id");
     if (error) throw new Error(`${table} : ${error.message}`);
-    return (data as { id: string }[]).map((x) => x.id);
+    const ids = (data as { id: string }[]).map((x) => x.id);
+    // Application privée : chaque ligne de démo est notée, pour pouvoir tout enlever d'un clic.
+    if (track) await track(table, ids);
+    return ids;
   };
   const c = { company_id: companyId };
   const n = fleet ?? 3 + (seed % 4);
