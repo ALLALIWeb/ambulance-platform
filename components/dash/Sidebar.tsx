@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import type { Dict } from "@/lib/i18n";
+import BrandMark from "../BrandMark";
 import { AmbulanceIcon, FileIcon, PinIcon, HomeIcon, MenuIcon, ReceiptIcon, RouteIcon, SettingsIcon, UsersIcon, BuildingIcon, ClockIcon } from "../icons";
 
 type Access = { owner: boolean; admin: boolean; dispatch: boolean; account: boolean };
@@ -66,7 +67,7 @@ export default function Sidebar({ locale, d, companyName, isAdmin, logout, acces
     </nav>
   );
   const logo = (
-    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-brand"><AmbulanceIcon /></span>
+    <BrandMark />
   );
   return (
     <>

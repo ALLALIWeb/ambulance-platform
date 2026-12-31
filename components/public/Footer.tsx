@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Locale } from "@/lib/constants";
 import type { Dict } from "@/lib/i18n";
+import { SIGNUP_OPEN } from "@/lib/tenant";
 
 export default function Footer({ locale, d }: { locale: Locale; d: Dict }) {
   return (
@@ -10,7 +11,7 @@ export default function Footer({ locale, d }: { locale: Locale; d: Dict }) {
         <div className="flex flex-wrap items-center gap-4">
           <Link href={`/${locale}/conditions`} className="hover:text-slate-800">{d.footer.terms}</Link>
           <Link href={`/${locale}/confidentialite`} className="hover:text-slate-800">{d.footer.privacy}</Link>
-          <Link href={`/${locale}/inscription`} className="hover:text-slate-800">{d.nav.forCompanies}</Link>
+          {SIGNUP_OPEN && <Link href={`/${locale}/inscription`} className="hover:text-slate-800">{d.nav.forCompanies}</Link>}
           <span>© {new Date().getFullYear()} {d.meta.siteName}</span>
         </div>
       </div>

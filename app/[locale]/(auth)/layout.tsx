@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { isLocale } from "@/lib/constants";
 import { getDict } from "@/lib/i18n";
-import { AmbulanceIcon } from "@/components/icons";
+import BrandMark from "@/components/BrandMark";
 import LangSwitcher from "@/components/public/LangSwitcher";
 
 export default async function AuthLayout({ children, params }: { children: React.ReactNode; params: Promise<{ locale: string }> }) {
@@ -14,7 +14,7 @@ export default async function AuthLayout({ children, params }: { children: React
       <div aria-hidden className="pointer-events-none absolute -end-24 -top-24 h-72 w-72 rounded-full bg-brand-200/40 blur-3xl" />
       <div className="relative mb-8 flex w-full max-w-md items-center justify-between">
         <Link href={`/${locale}`} className="flex items-center gap-2.5 text-lg font-extrabold text-slate-900">
-          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-brand"><AmbulanceIcon /></span>
+          <BrandMark size="h-11 w-11" />
           {d.meta.siteName}
         </Link>
         <LangSwitcher locale={locale} />

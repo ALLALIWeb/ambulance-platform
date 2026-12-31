@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { isLocale } from "@/lib/constants";
+import { SIGNUP_OPEN } from "@/lib/tenant";
 import { SITE_URL } from "@/lib/site";
 import { RECOVERY_COOKIE } from "@/lib/recovery";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -42,6 +43,8 @@ export async function register(_: AuthState, form: FormData): Promise<AuthState>
   const locale = isLocale(l) ? l : "fr";
   // Champ piège invisible : seuls les robots le remplissent.
   if (form.get("website")) return { error: "failed" };
+  // Application privée : inscription fermée une fois les comptes créés.
+  if (!SIGNUP_OPEN) return { error: "failed" };
   // Téléphone OU email, au choix de la société
   const identifier = String(form.get("identifier") || "").trim();
   const isEmail = identifier.includes("@");

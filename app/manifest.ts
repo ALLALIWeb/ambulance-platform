@@ -1,11 +1,13 @@
 import type { MetadataRoute } from "next";
+import { TENANT_MODE, TENANT_NAME } from "@/lib/tenant";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Ambulance Proche — إسعاف قريب",
-    short_name: "Ambulance",
-    description: "L'ambulance la plus proche de vous, partout au Maroc.",
-    start_url: "/?source=pwa",
+    name: TENANT_MODE ? TENANT_NAME || "Ambulances" : "Ambulance Proche — إسعاف قريب",
+    short_name: TENANT_MODE ? (TENANT_NAME || "Ambulances").slice(0, 12) : "Ambulance",
+    description: TENANT_MODE ? "Gestion des ambulances : société et chauffeurs." : "L'ambulance la plus proche de vous, partout au Maroc.",
+    // Mode privé : l'application installée ouvre directement la connexion (puis l'espace de l'utilisateur).
+    start_url: TENANT_MODE ? "/connexion?source=pwa" : "/?source=pwa",
     scope: "/",
     display: "standalone",
     orientation: "portrait",

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 import type { Locale } from "@/lib/constants";
 import type { Dict } from "@/lib/i18n";
+import { SIGNUP_OPEN } from "@/lib/tenant";
 import { login, register, requestPasswordReset, updatePassword } from "@/app/[locale]/(auth)/actions";
 
 export function LoginForm({ d, locale, next, inactive }: { d: Dict; locale: Locale; next?: string; inactive?: boolean }) {
@@ -21,7 +22,7 @@ export function LoginForm({ d, locale, next, inactive }: { d: Dict; locale: Loca
       </div>
       {(state?.error || inactive) && <p className="rounded-2xl bg-red-50 p-3 text-sm text-red-700">{(state?.error ?? "inactive") === "inactive" ? d.auth.inactive : d.auth.invalid}</p>}
       <button className="btn-primary w-full py-3 text-base" disabled={pending}>{d.auth.submitLogin}</button>
-      <p className="text-center text-sm text-slate-600">{d.auth.noAccount} <Link className="font-semibold text-brand-700" href={`/${locale}/inscription`}>{d.nav.register}</Link></p>
+      {SIGNUP_OPEN && <p className="text-center text-sm text-slate-600">{d.auth.noAccount} <Link className="font-semibold text-brand-700" href={`/${locale}/inscription`}>{d.nav.register}</Link></p>}
     </form>
   );
 }

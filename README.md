@@ -51,6 +51,11 @@ Formules (modifiables dans `lib/constants.ts`) : **Gratuit** 1 ambulance (course
 - **Documents obligatoires** : carte grise, assurance, autorisation de transport sanitaire, visite technique. Une ambulance ajoutée après la migration ne peut ni partir en course ni passer en ligne sans eux (ou avec un document expiré). Les ambulances déjà enregistrées continuent de travailler, avec un rappel.
 - **Statistiques** : recettes par jour, par ambulance (moins carburant et entretien saisis dans *Paiements*), par chauffeur, par origine (site / client à moi) et par type de transport.
 
+## Application privée d'une société (mode « tenant »)
+Même code, déployé une seconde fois pour une seule société : projet Vercel à part, **base Supabase à part** (installer les migrations comme ci-dessus), avec ces variables :
+`NEXT_PUBLIC_TENANT_MODE=1`, `NEXT_PUBLIC_TENANT_NAME` (nom affiché), `NEXT_PUBLIC_TENANT_LOGO` (facultatif), `NEXT_PUBLIC_TENANT_SIGNUP=1` le temps de créer les comptes (admin et responsable), puis vide.
+En mode privé : pas d'annuaire public (l'accueil renvoie à la connexion, l'utilisateur connecté va à son espace), pas d'indexation Google, pas de formule ni de prix (toutes les fonctions), nom et logo de la société dans l'en-tête, l'onglet et l'application installée. Sans ces variables, rien ne change (ambulances.ma).
+
 ## Sécurité
 - Row Level Security sur toutes les tables : une société ne voit que ses données.
 - Une société ne peut pas modifier son statut, son abonnement ni sa mise en avant (trigger SQL).

@@ -2,11 +2,13 @@ import type { MetadataRoute } from "next";
 import { createClient } from "@supabase/supabase-js";
 import { DEFAULT_CITIES } from "@/lib/cities-data";
 import { SITE_URL } from "@/lib/site";
+import { TENANT_MODE } from "@/lib/tenant";
 import { getCityArticle } from "@/lib/articles";
 
 export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  if (TENANT_MODE) return [];
   const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
   const [{ data: cities, error: citiesError }, { data: companies, error: companiesError }] = await Promise.all([
     supabase.from("cities").select("slug"),

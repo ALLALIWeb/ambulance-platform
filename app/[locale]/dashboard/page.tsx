@@ -3,6 +3,7 @@ import { dashCtx } from "@/lib/dash";
 import { t } from "@/lib/i18n";
 import { formatDate, formatMAD } from "@/lib/utils";
 import { PAYMENT_ALERT_DAYS, planForFleet, REQUIRED_VEHICLE_DOCS } from "@/lib/constants";
+import { TENANT_MODE } from "@/lib/tenant";
 import { redirect } from "next/navigation";
 import { markNotificationsRead, resolveProblem } from "./actions";
 import { SubmitButton } from "@/components/ui/client";
@@ -173,11 +174,11 @@ export default async function Overview({ params, searchParams }: { params: Promi
       )}
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-slate-600">
-        <span className={`badge ${visible ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{visible ? d.dash.visible : d.dash.hidden}</span>
-        <span>{d.dash.plan} : <b>{d.admin.plans[plan.id]}</b> · {plan.paid ? formatMAD(plan.price, locale) : v1.free}</span>
-        {company.subscription_until && <span>{d.dash.subscriptionUntil} : {formatDate(company.subscription_until, locale)}</span>}
+        {!TENANT_MODE && <span className={`badge ${visible ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{visible ? d.dash.visible : d.dash.hidden}</span>}
+        {!TENANT_MODE && <span>{d.dash.plan} : <b>{d.admin.plans[plan.id]}</b> · {plan.paid ? formatMAD(plan.price, locale) : v1.free}</span>}
+        {!TENANT_MODE && company.subscription_until && <span>{d.dash.subscriptionUntil} : {formatDate(company.subscription_until, locale)}</span>}
         {access.account && <Link href={`${base}/statistiques`} className="font-semibold text-brand-700">{v1.stats} →</Link>}
-        {visible && <Link href={`/${locale}/societe/${company.slug}`} className="font-semibold text-brand-700">{d.company.viewProfile} →</Link>}
+        {!TENANT_MODE && visible && <Link href={`/${locale}/societe/${company.slug}`} className="font-semibold text-brand-700">{d.company.viewProfile} →</Link>}
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+import { TENANT_MODE } from "./tenant";
 export const LOCALES = ["fr", "ar"] as const;
 export type Locale = (typeof LOCALES)[number];
 export const DEFAULT_LOCALE: Locale = "fr";
@@ -60,6 +61,8 @@ export const FEATURED_PRICE = 500;
 
 export function planForFleet(count: number) {
   const p = PLANS.find((x) => count >= x.min && count <= x.max) ?? PLANS[PLANS.length - 1];
+  // Application privée d'une société : toutes les fonctions, pas de formule ni de prix.
+  if (TENANT_MODE) return { id: p.id as PlanId, price: 0, paid: true };
   return { id: p.id as PlanId, price: p.perVehicle ? p.perVehicle * count : p.price, paid: p.id !== "free" };
 }
 

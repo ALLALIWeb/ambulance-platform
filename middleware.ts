@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { DEFAULT_LOCALE, isLocale } from "@/lib/constants";
+import { TENANT_MODE, SIGNUP_OPEN, isDirectorySection } from "@/lib/tenant";
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -14,8 +15,17 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  // 2) Visiteur sans session sur une page publique : rien à vérifier, on ne fait pas d'appel réseau.
   const section = pathname.split("/")[2];
+
+  // 1 bis) Application privée d'une société : pas d'annuaire public, l'accueil est la connexion.
+  if (TENANT_MODE && (isDirectorySection(section) || (section === "inscription" && !SIGNUP_OPEN))) {
+    const url = request.nextUrl.clone();
+    url.pathname = `/${first}/connexion`;
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
+
+  // 2) Visiteur sans session sur une page publique : rien à vérifier, on ne fait pas d'appel réseau.
   const protectedSection = section === "dashboard" || section === "admin" || section === "onboarding" || section === "chauffeur";
   if (!protectedSection && !request.cookies.getAll().some((c) => c.name.startsWith("sb-"))) return NextResponse.next();
 
