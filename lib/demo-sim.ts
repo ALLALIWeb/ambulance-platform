@@ -11,20 +11,20 @@ const LOOP_MIN = 3;
 
 export const isDemoDriver = (name: string | null | undefined) => /\(d[ée]mo\)/i.test(name ?? "");
 
-type Place = { name: string; keys: string[]; lat: number; lng: number };
+type Place = { name: string; ar?: string; keys: string[]; lat: number; lng: number };
 /** Repères de Tanger (positions approchées, pour la démonstration seulement). */
 const PLACES: Place[] = [
-  { name: "Hôpital Mohammed V", keys: ["mohammed v", "mohamed v", "hopital", "hôpital", "مستشفى"], lat: 35.7712, lng: -5.8076 },
-  { name: "CHU Mohammed VI", keys: ["chu", "mohammed vi", "mohamed vi"], lat: 35.7393, lng: -5.8835 },
-  { name: "Aéroport Ibn Battouta", keys: ["aeroport", "aéroport", "airport", "ibn battouta", "ibn batouta", "مطار"], lat: 35.7269, lng: -5.9169 },
-  { name: "Gare Tanger Ville", keys: ["gare", "train", "محطة"], lat: 35.7731, lng: -5.7895 },
-  { name: "Centre-ville", keys: ["centre", "pasteur", "ville", "clinique", "وسط"], lat: 35.779, lng: -5.8127 },
-  { name: "Malabata", keys: ["malabata", "ملاباطا"], lat: 35.7756, lng: -5.766 },
-  { name: "Boukhalef", keys: ["boukhalef", "بوخالف"], lat: 35.735, lng: -5.895 },
-  { name: "Mesnana", keys: ["mesnana", "مسنانة"], lat: 35.757, lng: -5.846 },
-  { name: "Beni Makada", keys: ["beni makada", "makada", "بني مكادة"], lat: 35.761, lng: -5.822 },
-  { name: "Médina", keys: ["medina", "médina", "kasbah", "المدينة"], lat: 35.788, lng: -5.813 },
-  { name: "Route de Rabat", keys: ["rabat", "marjane", "مرجان"], lat: 35.747, lng: -5.823 },
+  { name: "Hôpital Mohammed V", ar: "مستشفى محمد الخامس", keys: ["mohammed v", "mohamed v", "hopital", "hôpital", "مستشفى"], lat: 35.7712, lng: -5.8076 },
+  { name: "CHU Mohammed VI", ar: "المستشفى الجامعي محمد السادس", keys: ["chu", "mohammed vi", "mohamed vi"], lat: 35.7393, lng: -5.8835 },
+  { name: "Aéroport Ibn Battouta", ar: "مطار ابن بطوطة", keys: ["aeroport", "aéroport", "airport", "ibn battouta", "ibn batouta", "مطار"], lat: 35.7269, lng: -5.9169 },
+  { name: "Gare Tanger Ville", ar: "محطة طنجة المدينة", keys: ["gare", "train", "محطة"], lat: 35.7731, lng: -5.7895 },
+  { name: "Centre-ville", ar: "وسط المدينة", keys: ["centre", "pasteur", "ville", "clinique", "وسط"], lat: 35.779, lng: -5.8127 },
+  { name: "Malabata", ar: "ملاباطا", keys: ["malabata", "ملاباطا"], lat: 35.7756, lng: -5.766 },
+  { name: "Boukhalef", ar: "بوخالف", keys: ["boukhalef", "بوخالف"], lat: 35.735, lng: -5.895 },
+  { name: "Mesnana", ar: "مسنانة", keys: ["mesnana", "مسنانة"], lat: 35.757, lng: -5.846 },
+  { name: "Beni Makada", ar: "بني مكادة", keys: ["beni makada", "makada", "بني مكادة"], lat: 35.761, lng: -5.822 },
+  { name: "Médina", ar: "المدينة القديمة", keys: ["medina", "médina", "kasbah", "المدينة"], lat: 35.788, lng: -5.813 },
+  { name: "Route de Rabat", ar: "طريق الرباط", keys: ["rabat", "marjane", "مرجان"], lat: 35.747, lng: -5.823 },
 ];
 const DEFAULT_TRIPS: [number, number][] = [[0, 2], [3, 1], [5, 7]];
 const LOOPS: number[][] = [[4, 0, 8, 10, 4], [9, 3, 5, 3, 9], [7, 6, 1, 7]];
@@ -53,7 +53,8 @@ function along(points: Place[], f: number) {
 
 export type DemoTrip = { pickup: string; dropoff: string; started_at: string | null };
 /** Position de démonstration du chauffeur n° index, maintenant. */
-export function demoPosition(index: number, trip: DemoTrip | null, now = Date.now()) {
+export function demoPosition(index: number, trip: DemoTrip | null, now = Date.now(), lang: "fr" | "ar" = "fr") {
+  const nm = (p: Place) => (lang === "ar" && p.ar ? p.ar : p.name);
   if (trip) {
     let a = findPlace(trip.pickup), b = findPlace(trip.dropoff);
     const [da, db] = DEFAULT_TRIPS[index % DEFAULT_TRIPS.length];
@@ -64,7 +65,7 @@ export function demoPosition(index: number, trip: DemoTrip | null, now = Date.no
     const mid: Place = { ...A, lat: (A.lat + B.lat) / 2 + (B.lng - A.lng) * 0.15, lng: (A.lng + B.lng) / 2 - (B.lat - A.lat) * 0.15 };
     const start = trip.started_at ? new Date(trip.started_at).getTime() : now;
     const f = (now - start) / (DEMO_TRIP_MIN * 60_000);
-    return { ...along([A, mid, B], f), route: `${A.name} → ${B.name}`, arrived: f >= 1 };
+    return { ...along([A, mid, B], f), route: lang === "ar" ? `${nm(A)} ← ${nm(B)}` : `${nm(A)} → ${nm(B)}`, arrived: f >= 1 };
   }
   const loop = LOOPS[index % LOOPS.length].map((i) => PLACES[i]);
   const period = LOOP_MIN * 60_000;

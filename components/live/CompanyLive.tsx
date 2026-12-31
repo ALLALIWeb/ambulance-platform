@@ -71,11 +71,11 @@ export default function CompanyLive({ d, locale, companyId }: { d: Dict; locale:
     void tick;
     const now = new Date().toISOString();
     return demo.map((x, i) => {
-      const p = demoPosition(i, x.trip);
+      const p = demoPosition(i, x.trip, Date.now(), locale === "ar" ? "ar" : "fr");
       const name = x.full_name + (p.route ? ` · ${p.route}` : "");
       return { vehicle_id: `demo-${x.id}`, lat: p.lat, lng: p.lng, updated_at: now, vehicles: { plate: x.plate }, drivers: { full_name: name } };
     });
-  }, [demo, tick]);
+  }, [demo, tick, locale]);
   const all = useMemo(() => [...pos, ...demoPos], [pos, demoPos]);
   const markers = useMemo(() => all.map((p) => ({ id: p.vehicle_id, lat: p.lat, lng: p.lng, label: `${p.vehicles?.plate ?? ""} · ${p.drivers?.full_name ?? ""}` })), [all]);
   const shown = (r: Req) => (r.status === "pending" && new Date(r.expires_at) <= new Date() ? "expired" : r.status);
