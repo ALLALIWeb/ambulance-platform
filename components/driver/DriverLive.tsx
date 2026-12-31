@@ -5,6 +5,10 @@ import { t, type Dict } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/client";
 import { PhoneIcon, RouteIcon } from "../icons";
 import type { LatLng } from "../live/LiveMap";
+import { TENANT_MODE } from "@/lib/tenant";
+
+// Point de départ de la position simulée (essai sans GPS) : Tanger pour l'application privée, Rabat sinon.
+const SIM_START = TENANT_MODE ? { lat: 35.7673, lng: -5.8039 } : { lat: 34.0209, lng: -6.8416 };
 
 type Ride = { id: string; status: "pending" | "accepted" | "onboard"; customer_name: string | null; customer_phone: string; pickup_lat: number; pickup_lng: number; dropoff: string | null; expires_at: string };
 const KEY = "chauffeur-en-ligne";
@@ -205,7 +209,7 @@ export default function DriverLive({ d, vehicles, demoDriver, hasRide }: {
       )}
       {demoDriver && (
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={simulate} onChange={(e) => { if (e.target.checked && !pos.current) pos.current = { lat: 34.0209, lng: -6.8416, at: Date.now() }; setSimulate(e.target.checked); }} />
+          <input type="checkbox" checked={simulate} onChange={(e) => { if (e.target.checked && !pos.current) pos.current = { ...SIM_START, at: Date.now() }; setSimulate(e.target.checked); }} />
           {a.simulate}
         </label>
       )}

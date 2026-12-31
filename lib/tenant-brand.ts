@@ -8,12 +8,12 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * et son icône par défaut tant qu'elle n'a pas de logo à elle) ; les variables NEXT_PUBLIC_TENANT_* servent
  * seulement avant la création de la société. Hors mode privé : null.
  */
-export const getTenantBrand = cache(async (): Promise<{ name: string; logo: string } | null> => {
+export const getTenantBrand = cache(async (): Promise<{ name: string; logo: string; phone?: string; citySlug?: string } | null> => {
   if (!TENANT_MODE) return null;
   try {
-    const { data } = await createAdminClient().from("companies").select("name").eq("status", "approved")
+    const { data } = await createAdminClient().from("companies").select("name, phone, city_slug").eq("status", "approved")
       .order("created_at", { ascending: true }).limit(1).maybeSingle();
-    if (data?.name) return { name: data.name as string, logo: "" };
+    if (data?.name) return { name: data.name as string, logo: "", phone: (data.phone as string) || undefined, citySlug: (data.city_slug as string) || undefined };
   } catch (e) {
     console.error("[tenant] marque :", (e as Error).message);
   }

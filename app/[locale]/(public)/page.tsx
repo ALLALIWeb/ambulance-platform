@@ -8,10 +8,36 @@ import CityPicker from "@/components/public/CityPicker";
 import MapExplorer from "@/components/live/MapExplorer";
 import { SITE_URL } from "@/lib/site";
 import { LocateIcon, PhoneIcon, ShieldIcon, BuildingIcon } from "@/components/icons";
+import { TENANT_MODE } from "@/lib/tenant";
+import { getTenantBrand } from "@/lib/tenant-brand";
+
+const PATIENT_TXT = {
+  fr: { title: "Demandez une ambulance {name}", intro: "Les ambulances disponibles près de vous, en direct. Suivez l'arrivée sur la carte.", call: "Appeler" },
+  ar: { title: "طلب أمبولانس من {name}", intro: "الأمبولانسات الخاوية حداك، مباشرة. وتبع الوصول ديالها فالخريطة.", call: "عيط" },
+};
+
+/** Application privée : l'accueil est la page du patient, avec les seules ambulances de la société. */
+async function TenantPatientHome({ locale }: { locale: Locale }) {
+  const d = getDict(locale);
+  const [brand, cities] = await Promise.all([getTenantBrand(), getCities()]);
+  const tx = PATIENT_TXT[locale === "ar" ? "ar" : "fr"];
+  const city = cities.find((c) => c.slug === brand?.citySlug) ?? cities.find((c) => c.slug === "tanger") ?? cities[0];
+  return (
+    <>
+      <MapExplorer d={d} locale={locale} title={tx.title.replace("{name}", brand?.name ?? d.meta.siteName)} intro={tx.intro} city={city} companies={[]} demo={false} />
+      {brand?.phone && (
+        <div className="container-page py-6">
+          <a href={`tel:${brand.phone}`} className="btn-primary w-full justify-center sm:w-auto"><PhoneIcon /> {tx.call} · <span dir="ltr">{brand.phone}</span></a>
+        </div>
+      )}
+    </>
+  );
+}
 
 export default async function Home({ params }: { params: Promise<{ locale: string }> }) {
   const { locale: l } = await params;
   const locale: Locale = isLocale(l) ? l : "fr";
+  if (TENANT_MODE) return <TenantPatientHome locale={locale} />;
   const d = getDict(locale);
   const [cities, demoId, companies] = await Promise.all([getCities(), getDemoCompanyId(), getDirectory()]);
 

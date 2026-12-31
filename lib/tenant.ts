@@ -14,7 +14,10 @@ export const TENANT_LOGO = TENANT_MODE ? (process.env.NEXT_PUBLIC_TENANT_LOGO ||
 /** Inscription publique possible ? Toujours vrai sur ambulances.ma. */
 export const SIGNUP_OPEN = !TENANT_MODE || process.env.NEXT_PUBLIC_TENANT_SIGNUP === "1";
 
-/** Pages de l'annuaire public, fermées en mode privé (renvoi vers la connexion). */
+/**
+ * Pages de l'annuaire public, fermées en mode privé (renvoi vers la connexion). L'accueil reste ouvert :
+ * c'est la page du patient (carte des ambulances de la société, demande, suivi, avis).
+ */
 export function isDirectorySection(section: string | undefined) {
-  return section === undefined || section === "" || section === "ville" || section === "societe";
+  return section === "ville" || section === "societe";
 }

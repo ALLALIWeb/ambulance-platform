@@ -15,8 +15,30 @@ async function ctx(f: FormData) {
   const l = String(f.get("locale"));
   const locale = isLocale(l) ? l : "fr";
   if (!TENANT_MODE) redirect(`/${locale}/dashboard`);
-  const { company } = await requireCompany(locale, "owner");
-  return { locale, company, page: `/${locale}/dashboard/parametres` };
+  const { company, user } = await requireCompany(locale, "owner");
+  return { locale, company, user, page: `/${locale}/dashboard/parametres` };
+}
+
+/**
+ * Voir l'application du chauffeur sans créer de compte : le compte du responsable est relié au premier
+ * chauffeur « (démo) » (comme un responsable qui conduit lui-même). Le lien part avec la démonstration.
+ */
+export async function viewAsDemoDriver(f: FormData) {
+  const { locale, company, user, page } = await ctx(f);
+  const db = createAdminClient();
+  const { data: rows } = await db.from("tenant_demo_rows").select("row_id").eq("company_id", company.id).eq("table_name", "drivers");
+  const ids = (rows ?? []).map((r) => r.row_id);
+  if (!ids.length) redirect(`${page}?demo=none`);
+  const { data: mine } = await db.from("drivers").select("id").eq("user_id", user.id).maybeSingle();
+  if (mine && !ids.includes(mine.id)) redirect(`${page}?demo=linked`); // déjà chauffeur pour de vrai : on ne touche à rien
+  if (!mine) {
+    const { data: drv } = await db.from("drivers").select("id").in("id", ids).is("user_id", null).eq("company_id", company.id).order("full_name").limit(1).maybeSingle();
+    if (!drv) redirect(`${page}?demo=err`);
+    const { error } = await db.from("drivers").update({ user_id: user.id }).eq("id", drv.id).is("user_id", null);
+    if (error) { console.error("[tenant demo] lien chauffeur", error.message); redirect(`${page}?demo=err`); }
+  }
+  revalidatePath("/", "layout");
+  redirect(`/${locale}/chauffeur`);
 }
 
 export async function addTenantDemo(f: FormData) {
@@ -59,7 +81,10 @@ async function removeRows(companyId: string) {
   const drivers = by.get("drivers") ?? [];
   if (drivers.length) {
     const { data: users } = await db.from("drivers").select("user_id").in("id", drivers).not("user_id", "is", null);
-    for (const u of users ?? []) await db.auth.admin.deleteUser(u.user_id as string).catch(() => {});
+    const linked = (users ?? []).map((u) => u.user_id as string);
+    // Seuls les comptes « chauffeur » sont supprimés : le responsable relié pour voir l'application garde le sien.
+    const { data: driverProfiles } = linked.length ? await db.from("profiles").select("id").in("id", linked).eq("role", "driver") : { data: [] };
+    for (const u of driverProfiles ?? []) await db.auth.admin.deleteUser(u.id as string).catch(() => {});
     await db.from("vehicle_live").delete().in("driver_id", drivers);
   }
   for (const table of ORDER) {
