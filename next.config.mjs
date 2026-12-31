@@ -6,6 +6,8 @@ const APEX = [{ type: "host", value: "ambulances.ma" }];
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   experimental: { serverActions: { bodySizeLimit: "6mb" } },
+  // Application privée : la route d'installation lit les fichiers SQL du dépôt.
+  outputFileTracingIncludes: { "/api/tenant/install": ["./supabase/**/*.sql"] },
   async redirects() {
     return [
       { source: "/:path((?!sw\\.js$).*)", has: APEX, destination: "https://www.ambulances.ma/:path", permanent: true },
