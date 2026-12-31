@@ -8,8 +8,8 @@ import { AmbulanceIcon, FileIcon, PinIcon, HomeIcon, MenuIcon, ReceiptIcon, Rout
 
 type Access = { owner: boolean; admin: boolean; dispatch: boolean; account: boolean };
 
-export default function Sidebar({ locale, d, companyName, isAdmin, logout, access, unread = 0, drives = false }: {
-  locale: string; d: Dict; companyName: string; isAdmin: boolean; logout: React.ReactNode; access: Access; unread?: number; drives?: boolean;
+export default function Sidebar({ brandLogo, locale, d, companyName, isAdmin, logout, access, unread = 0, drives = false }: {
+  brandLogo?: string; locale: string; d: Dict; companyName: string; isAdmin: boolean; logout: React.ReactNode; access: Access; unread?: number; drives?: boolean;
 }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
@@ -67,7 +67,7 @@ export default function Sidebar({ locale, d, companyName, isAdmin, logout, acces
     </nav>
   );
   const logo = (
-    <BrandMark />
+    <BrandMark logo={brandLogo} />
   );
   return (
     <>

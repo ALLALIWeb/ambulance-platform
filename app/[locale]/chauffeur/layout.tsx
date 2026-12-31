@@ -6,6 +6,7 @@ import LangSwitcher from "@/components/public/LangSwitcher";
 import DemoBanner from "@/components/DemoBanner";
 import NativeBridge from "@/components/NativeBridge";
 import BrandMark from "@/components/BrandMark";
+import { getTenantBrand } from "@/lib/tenant-brand";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,7 @@ export default async function DriverLayout({ children, params }: { children: Rea
       <header className="sticky top-0 z-20 border-b border-slate-200/60 bg-white/85 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
         <div className="mx-auto flex max-w-xl items-center justify-between px-4 py-3">
           <div className="flex min-w-0 items-center gap-3">
-            <BrandMark />
+            <BrandMark logo={(await getTenantBrand())?.logo} />
             <div className="min-w-0">
               <div className="truncate text-sm font-bold text-slate-900">{driver.full_name}</div>
               <div className="truncate text-xs text-slate-500">{driver.companies.name}</div>

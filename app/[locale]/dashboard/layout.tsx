@@ -1,5 +1,6 @@
 import { dashCtx } from "@/lib/dash";
 import Sidebar from "@/components/dash/Sidebar";
+import { getTenantBrand } from "@/lib/tenant-brand";
 import { logout } from "@/app/[locale]/(auth)/actions";
 import LangSwitcher from "@/components/public/LangSwitcher";
 import DemoBanner from "@/components/DemoBanner";
@@ -31,7 +32,7 @@ export default async function DashLayout({ children, params }: { children: React
   return (
     <div className="min-h-screen lg:flex">
       <NativeBridge />
-      <Sidebar locale={locale} d={d} companyName={company.name} isAdmin={profile?.role === "admin"} logout={logoutForm} access={access} unread={unread ?? 0} drives={!company.is_demo && (drives ?? 0) > 0} />
+      <Sidebar brandLogo={(await getTenantBrand())?.logo} locale={locale} d={d} companyName={company.name} isAdmin={profile?.role === "admin"} logout={logoutForm} access={access} unread={unread ?? 0} drives={!company.is_demo && (drives ?? 0) > 0} />
       <div className="min-w-0 flex-1">
         <DemoBanner d={d} locale={locale} />
         {banner && <div className={`no-print px-6 py-3 text-sm font-semibold ${banner[0]}`}>{banner[1]}</div>}

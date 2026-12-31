@@ -7,6 +7,7 @@ import { LOCALES, isLocale } from "@/lib/constants";
 import { getDict } from "@/lib/i18n";
 import { SITE_URL } from "@/lib/site";
 import { shareMetadata } from "@/lib/seo";
+import { getTenantBrand } from "@/lib/tenant-brand";
 
 export function generateStaticParams() {
   return LOCALES.map((locale) => ({ locale }));
@@ -14,7 +15,9 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
-  const d = getDict(isLocale(locale) ? locale : "fr");
+  const base = getDict(isLocale(locale) ? locale : "fr");
+  const brand = await getTenantBrand();
+  const d = brand?.name ? { ...base, meta: { ...base.meta, siteName: brand.name } } : base;
   return {
     metadataBase: new URL(SITE_URL),
     title: { default: `${d.meta.siteName} — ${d.meta.tagline}`, template: `%s · ${d.meta.siteName}` },
