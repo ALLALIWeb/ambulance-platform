@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { PhoneIcon, RouteIcon } from "../icons";
 import type { LatLng } from "../live/LiveMap";
 import { TENANT_MODE } from "@/lib/tenant";
+import { DEMO_SIM } from "@/lib/demo-sim";
 
 // Point de départ de la position simulée (essai sans GPS) : Tanger pour l'application privée, Rabat sinon.
 const SIM_START = TENANT_MODE ? { lat: 35.7673, lng: -5.8039 } : { lat: 34.0209, lng: -6.8416 };
@@ -207,7 +208,7 @@ export default function DriverLive({ d, vehicles, demoDriver, hasRide }: {
           </select>
         </div>
       )}
-      {demoDriver && (
+      {(demoDriver || DEMO_SIM) && (
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={simulate} onChange={(e) => { if (e.target.checked && !pos.current) pos.current = { ...SIM_START, at: Date.now() }; setSimulate(e.target.checked); }} />
           {a.simulate}

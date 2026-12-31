@@ -86,6 +86,19 @@ async function removeRows(companyId: string) {
     const { data: driverProfiles } = linked.length ? await db.from("profiles").select("id").in("id", linked).eq("role", "driver") : { data: [] };
     for (const u of driverProfiles ?? []) await db.auth.admin.deleteUser(u.id as string).catch(() => {});
     await db.from("vehicle_live").delete().in("driver_id", drivers);
+    // Ce qui a été fait en essayant l'application avec un chauffeur de démo (courses, demandes, problèmes).
+    for (const table of ["driver_problems", "ride_requests", "trips"]) {
+      const { error } = await db.from(table).delete().eq("company_id", companyId).in("driver_id", drivers);
+      if (error) console.error("[tenant demo] suppression", table, error.message);
+    }
+  }
+  const vehicles = by.get("vehicles") ?? [];
+  if (vehicles.length) {
+    await db.from("vehicle_live").delete().in("vehicle_id", vehicles);
+    for (const table of ["ride_requests", "trips"]) {
+      const { error } = await db.from(table).delete().eq("company_id", companyId).in("vehicle_id", vehicles);
+      if (error) console.error("[tenant demo] suppression", table, error.message);
+    }
   }
   for (const table of ORDER) {
     const ids = by.get(table) ?? [];
