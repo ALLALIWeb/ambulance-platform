@@ -6,10 +6,12 @@ import { formatDateTime } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { StarIcon } from "../icons";
 import LiveMap from "./LiveMap";
+import { DEMO_SIM, demoPosition, isDemoDriver, type DemoTrip } from "@/lib/demo-sim";
 
 type Pos = { vehicle_id: string; lat: number; lng: number; updated_at: string; vehicles: { plate: string } | null; drivers: { full_name: string } | null };
 type Req = { id: string; status: string; created_at: string; expires_at: string; customer_name: string | null; customer_phone: string; dropoff: string | null; vehicles: { plate: string } | null };
 type Rev = { request_id: string; rating: number; comment: string | null; created_at: string };
+type DemoDrv = { id: string; full_name: string; plate: string; trip: DemoTrip | null };
 const TONE: Record<string, string> = { pending: "bg-amber-100 text-amber-900", accepted: "bg-blue-100 text-blue-800", onboard: "bg-blue-100 text-blue-800", completed: "bg-emerald-100 text-emerald-800" };
 
 /** Vue de la société : ses ambulances en ligne, ses demandes et ses avis (lecture limitée par la RLS). */
@@ -20,6 +22,32 @@ export default function CompanyLive({ d, locale, companyId }: { d: Dict; locale:
   const [reqs, setReqs] = useState<Req[]>([]);
   const [revs, setRevs] = useState<Rev[]>([]);
   const [failed, setFailed] = useState(false);
+  // Démonstration : chauffeurs « (démo) » animés dans le navigateur (voir lib/demo-sim.ts).
+  const [demo, setDemo] = useState<DemoDrv[]>([]);
+  const [tick, setTick] = useState(0);
+
+  const loadDemo = useCallback(async () => {
+    if (!DEMO_SIM) return;
+    const [dr, ve, tr] = await Promise.all([
+      supabase.from("drivers").select("id, full_name, default_vehicle_id, active").eq("company_id", companyId),
+      supabase.from("vehicles").select("id, plate").eq("company_id", companyId),
+      supabase.from("trips").select("driver_id, vehicle_id, pickup, dropoff, started_at").eq("company_id", companyId).eq("status", "in_progress"),
+    ]);
+    const plates = new Map((ve.data ?? []).map((v) => [v.id as string, v.plate as string]));
+    const rows = (dr.data ?? []).filter((x) => x.active && isDemoDriver(x.full_name)).sort((a, b) => String(a.full_name).localeCompare(String(b.full_name)));
+    setDemo(rows.map((x) => {
+      const t = (tr.data ?? []).find((y) => y.driver_id === x.id);
+      return { id: x.id as string, full_name: x.full_name as string, plate: plates.get((t?.vehicle_id ?? x.default_vehicle_id) as string) ?? "", trip: t ? { pickup: t.pickup, dropoff: t.dropoff, started_at: t.started_at } : null };
+    }));
+  }, [supabase, companyId]);
+
+  useEffect(() => {
+    if (!DEMO_SIM) return;
+    loadDemo();
+    const slow = setInterval(() => { if (!document.hidden) loadDemo(); }, 8000);
+    const fast = setInterval(() => setTick((n) => n + 1), 1000);
+    return () => { clearInterval(slow); clearInterval(fast); };
+  }, [loadDemo]);
 
   const load = useCallback(async () => {
     const [p, r, v] = await Promise.all([
@@ -39,18 +67,28 @@ export default function CompanyLive({ d, locale, companyId }: { d: Dict; locale:
     return () => clearInterval(timer);
   }, [load]);
 
-  const markers = useMemo(() => pos.map((p) => ({ id: p.vehicle_id, lat: p.lat, lng: p.lng, label: `${p.vehicles?.plate ?? ""} · ${p.drivers?.full_name ?? ""}` })), [pos]);
+  const demoPos = useMemo<Pos[]>(() => {
+    void tick;
+    const now = new Date().toISOString();
+    return demo.map((x, i) => {
+      const p = demoPosition(i, x.trip);
+      const name = x.full_name + (p.route ? ` · ${p.route}` : "");
+      return { vehicle_id: `demo-${x.id}`, lat: p.lat, lng: p.lng, updated_at: now, vehicles: { plate: x.plate }, drivers: { full_name: name } };
+    });
+  }, [demo, tick]);
+  const all = useMemo(() => [...pos, ...demoPos], [pos, demoPos]);
+  const markers = useMemo(() => all.map((p) => ({ id: p.vehicle_id, lat: p.lat, lng: p.lng, label: `${p.vehicles?.plate ?? ""} · ${p.drivers?.full_name ?? ""}` })), [all]);
   const shown = (r: Req) => (r.status === "pending" && new Date(r.expires_at) <= new Date() ? "expired" : r.status);
 
   return (
     <div className="space-y-6">
       {failed && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{a.offline}</p>}
       <section className="card p-4">
-        {pos.length === 0 ? <p className="p-6 text-center text-sm text-slate-600">{a.cNone}</p> : (
+        {all.length === 0 ? <p className="p-6 text-center text-sm text-slate-600">{a.cNone}</p> : (
           <>
             <LiveMap ambulances={markers} className="h-96" />
             <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
-              {pos.map((p) => (
+              {all.map((p) => (
                 <li key={p.vehicle_id} className="flex justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2">
                   <span><b dir="ltr">{p.vehicles?.plate}</b> · {p.drivers?.full_name}</span>
                   <span className="text-slate-600">{t(a.lastSeen, { time: new Date(p.updated_at).toLocaleTimeString(locale === "ar" ? "ar-MA" : "fr-FR", { hour: "2-digit", minute: "2-digit" }) })}</span>
