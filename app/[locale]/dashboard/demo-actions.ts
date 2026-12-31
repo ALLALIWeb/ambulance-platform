@@ -46,8 +46,8 @@ export async function removeTenantDemo(f: FormData) {
 }
 
 /** Enfants d'abord ; les comptes de connexion des chauffeurs de démo sont aussi supprimés. */
-// invoice_items partent avec leurs factures (cascade).
-const ORDER = ["invoices", "notifications", "driver_problems", "trips", "contact_events", "payments", "documents", "contracts", "clients", "drivers", "vehicles"];
+// invoice_items partent avec leurs factures, reviews avec leurs demandes (cascade).
+const ORDER = ["invoices", "notifications", "driver_problems", "ride_requests", "trips", "contact_events", "payments", "documents", "contracts", "clients", "drivers", "vehicles"];
 async function removeRows(companyId: string) {
   const db = createAdminClient();
   const { data } = await db.from("tenant_demo_rows").select("table_name, row_id").eq("company_id", companyId);

@@ -64,7 +64,9 @@ export function demoPosition(index: number, trip: DemoTrip | null, now = Date.no
     const A = PLACES[a], B = PLACES[b];
     const mid: Place = { ...A, lat: (A.lat + B.lat) / 2 + (B.lng - A.lng) * 0.15, lng: (A.lng + B.lng) / 2 - (B.lat - A.lat) * 0.15 };
     const start = trip.started_at ? new Date(trip.started_at).getTime() : now;
-    const f = (now - start) / (DEMO_TRIP_MIN * 60_000);
+    // Démo : le trajet recommence en boucle (départ → arrivée, courte pause), pour qu'on le voie toujours bouger.
+    const period = DEMO_TRIP_MIN * 60_000;
+    const f = (((now - start) % (period * 1.15)) + period * 1.15) % (period * 1.15) / period;
     return { ...along([A, mid, B], f), route: lang === "ar" ? `${nm(A)} ← ${nm(B)}` : `${nm(A)} → ${nm(B)}`, arrived: f >= 1 };
   }
   const loop = LOOPS[index % LOOPS.length].map((i) => PLACES[i]);

@@ -108,6 +108,20 @@ export async function seedDemoActivity(companyId: string, city: string, seed: nu
     { ...c, kind: "driver_trip", title: `Nouvelle course : ${first[1]} (démo) · DÉMO-${seed}2`, body: `Domicile du patient → Clinique Démo · 400 DH`, link: `/dashboard/courses?edit=${tripIds[1]}` },
     { ...c, kind: "problem", title: `Panne : ${first[1]} (démo) · DÉMO-${seed}${(3 % n) + 1}`, body: "Voyant moteur allumé, bruit au freinage (démo)", link: "/dashboard" },
   ]);
+  // Application privée seulement : demandes des clients et leurs avis, pour l'écran « En direct ».
+  if (track) {
+    const comments = [
+      ["Très professionnels, arrivés en 12 minutes.", 5], ["Chauffeur gentil et prudent.", 5], ["Un peu de retard mais bon service.", 4],
+      ["شكرا بزاف، خدمة مزيانة", 5], ["Ambulance propre et bien équipée.", 4],
+    ] as const;
+    const reqIds = await add("ride_requests", comments.map((_, i) => ({
+      ...c, vehicle_id: vehicles[i % n], driver_id: drivers[i % nd], customer_name: ["Fatima Z.", "Mohamed A.", "Nadia B.", "Omar T.", "Salma K."][i],
+      customer_phone: `+21260000${String(50 + i).padStart(4, "0")}`, pickup_lat: 35.77 - i * 0.006, pickup_lng: -5.81 - i * 0.008, dropoff: legs[i % 4][1],
+      status: "completed", created_at: iso(-i, 9 + i), expires_at: iso(-i, 9 + i), accepted_at: iso(-i, 9 + i), finished_at: iso(-i, 10 + i),
+    })));
+    const { error: revError } = await db.from("reviews").insert(reqIds.map((request_id, i) => ({ request_id, ...c, rating: comments[i][1], comment: comments[i][0], created_at: iso(-i, 11 + i) })));
+    if (revError) throw new Error(`reviews : ${revError.message}`);
+  }
   const year = new Date().getFullYear();
   const names = ["Clinique Démo", "Centre de dialyse Démo", "Assurance Démo", "Clinique Démo"];
   const invoices = await add("invoices", names.map((client_name, i) => ({
