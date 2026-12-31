@@ -6,6 +6,7 @@ import { sniffDocument } from "@/lib/file-type";
 import { z } from "zod";
 import { requireCompany, type Need } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { TENANT_MODE } from "@/lib/tenant";
 import { normalizePhone, phoneToLoginEmail } from "@/lib/phone-login";
 import { driverPhotoPaths } from "@/lib/driver-photos-server";
 import type { Driver } from "@/lib/types";
@@ -465,6 +466,13 @@ export async function createCompany(f: FormData) {
     ({ error } = await supabase.from("companies").insert({ ...row, slug: `${baseSlug}-${randomUUID().slice(0, 6)}`, owner_id: user.id }));
   }
   if (error) fail(error.message);
+  // Application privée : l'application appartient à cette société, elle est validée tout de suite
+  // (pas d'étape admin), sans date de fin d'abonnement proche.
+  if (TENANT_MODE) {
+    const { error: e } = await createAdminClient().from("companies")
+      .update({ status: "approved", subscription_until: "2099-12-31" }).eq("owner_id", user.id);
+    if (e) console.error("[tenant] validation société :", e.message);
+  }
   redirect(`/${locale}/dashboard`);
 }
 
