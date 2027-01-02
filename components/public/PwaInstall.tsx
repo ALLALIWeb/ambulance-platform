@@ -33,7 +33,15 @@ export default function PwaInstall({ d }: { d: Dict }) {
     setEvt(null); setIos(false);
   };
 
-  if (!evt && !ios) return null;
+  // Le chat d'aide remonte au-dessus de cette bannière tant qu'elle est affichée.
+  const shown = !!evt || ios;
+  useEffect(() => {
+    if (!shown) return;
+    document.documentElement.dataset.pwaPrompt = "1";
+    return () => { delete document.documentElement.dataset.pwaPrompt; };
+  }, [shown]);
+
+  if (!shown) return null;
   return (
     <div className="fixed inset-x-3 bottom-3 z-50 sm:inset-x-auto sm:end-4 sm:w-96">
       <div className="card flex items-center gap-3 p-2.5 shadow-lg sm:p-4">

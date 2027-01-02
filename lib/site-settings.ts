@@ -23,7 +23,8 @@ export const getSiteSettings = unstable_cache(
         return fallback;
       }
       return {
-        contact_email: (data.contact_email ?? "").trim() || CONTACT_EMAIL,
+        // NULL = jamais réglé (on garde la variable Vercel) ; "" = effacé exprès dans l'admin.
+        contact_email: data.contact_email === null ? CONTACT_EMAIL : data.contact_email.trim(),
         whatsapp: (data.whatsapp ?? "").trim(),
         phone: (data.phone ?? "").trim(),
       };

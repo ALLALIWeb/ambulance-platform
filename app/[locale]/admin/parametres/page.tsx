@@ -1,6 +1,7 @@
 import { isLocale } from "@/lib/constants";
 import { getDict } from "@/lib/i18n";
 import { requireAdmin } from "@/lib/auth";
+import { CONTACT_EMAIL } from "@/lib/site";
 import { SubmitButton } from "@/components/ui/client";
 import { saveSiteSettings } from "./actions";
 
@@ -26,7 +27,7 @@ export default async function SiteSettingsPage({ params, searchParams }: { param
       {err && <p className="rounded-xl bg-red-50 p-3 font-semibold text-red-700">{err}</p>}
       <form action={saveSiteSettings} className="card space-y-4 p-6">
         <input type="hidden" name="locale" value={locale} />
-        <div><label className="label" htmlFor="contact_email">{p.email}</label><input id="contact_email" name="contact_email" type="email" defaultValue={data?.contact_email ?? ""} className="input" dir="ltr" autoComplete="off" /></div>
+        <div><label className="label" htmlFor="contact_email">{p.email}</label><input id="contact_email" name="contact_email" type="email" defaultValue={data ? (data.contact_email ?? CONTACT_EMAIL) : CONTACT_EMAIL} className="input" dir="ltr" autoComplete="off" /></div>
         <div>
           <label className="label" htmlFor="whatsapp">{p.whatsapp}</label>
           <input id="whatsapp" name="whatsapp" type="tel" inputMode="tel" defaultValue={data?.whatsapp ?? ""} className="input" dir="ltr" placeholder="06 12 34 56 78" />

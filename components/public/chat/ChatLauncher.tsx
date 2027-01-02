@@ -16,7 +16,7 @@ export default function ChatLauncher({ locale, contact }: { locale: Locale; cont
   const [open, setOpen] = useState(false);
   const l = L[locale];
   return (
-    <div className="fixed bottom-4 end-4 z-40 flex flex-col items-end gap-3 print:hidden">
+    <div className="fixed bottom-4 end-4 z-40 flex flex-col items-end gap-3 print:hidden [html[data-pwa-prompt]_&]:bottom-28 sm:[html[data-pwa-prompt]_&]:bottom-40">
       {open && <ChatPanel locale={locale} contact={contact} title={l.title} close={l.close} placeholder={l.placeholder} send={l.send} onClose={() => setOpen(false)} />}
       {!open && (
         <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog"

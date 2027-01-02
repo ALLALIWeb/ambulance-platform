@@ -19,7 +19,7 @@ export default async function PublicLayout({ children, params }: { children: Rea
       <EmergencyBanner d={d} />
       <Header locale={locale} d={d} />
       <main className="flex-1">{children}</main>
-      <Footer locale={locale} d={d} email={settings.contact_email} whatsapp={siteWhatsApp(settings)} />
+      <Footer locale={locale} d={d} email={settings.contact_email} whatsapp={siteWhatsApp(settings)} phone={settings.phone} />
       <PwaInstall d={d} />
       <ChatLauncher locale={locale} contact={{ whatsapp: siteWhatsApp(settings), email: settings.contact_email }} />
     </div>

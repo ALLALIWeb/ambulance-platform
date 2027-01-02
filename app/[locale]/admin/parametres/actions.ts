@@ -25,7 +25,7 @@ export async function saveSiteSettings(f: FormData) {
 
   const { data, error } = await supabase
     .from("site_settings")
-    .update({ contact_email: contact_email || null, whatsapp: whatsapp || null, phone: phone || null, updated_at: new Date().toISOString(), updated_by: user.id })
+    .update({ contact_email, whatsapp: whatsapp || null, phone: phone || null, updated_at: new Date().toISOString(), updated_by: user.id })
     .eq("id", 1)
     .select("id");
   if (error || !data?.length) {

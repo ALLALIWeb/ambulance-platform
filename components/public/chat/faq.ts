@@ -37,7 +37,7 @@ type Intent = { id: string; words: string[] };
 
 // Français, arabe et darija (lettres latines et arabes).
 const INTENTS: Intent[] = [
-  { id: "emergency", words: ["urgence", "urgent", "urgente", "grave", "accident", "inconscient", "respire pas", "crise", "avc", "infarctus", "hemorragie", "saigne", "tombe", "mourir", "vite", "3ajel", "3ajil", "daroori", "darori", "mosta3jal", "khatir", "mate", "ma kaytneffesch", "ma kaytnfsch", "طوارئ", "مستعجل", "عاجل", "خطير", "حادث", "حادثه", "ما كيتنفسش", "مغمى", "طاح", "دم", "ضروري", "بالزربه", "زربه", "نزيف"] },
+  { id: "emergency", words: ["urgence", "urgent", "urgente", "grave", "accident", "inconscient", "respire pas", "respire plus", "respire mal", "ne respire", "respirer", "etouffe", "malaise", "evanoui", "crise", "avc", "infarctus", "hemorragie", "saigne", "tombe", "mourir", "vite", "3ajel", "3ajil", "daroori", "darori", "mosta3jal", "khatir", "mate", "ma kaytneffesch", "ma kaytnfsch", "طوارئ", "الطوارئ", "يتنفس", "ما يتنفس", "لا يتنفس", "ما كيتنفس", "اختناق", "مستعجل", "عاجل", "خطير", "حادث", "حادثه", "ما كيتنفسش", "مغمى", "طاح", "دم", "ضروري", "بالزربه", "زربه", "نزيف"] },
   { id: "price", words: ["prix", "tarif", "tarifs", "combien", "cout", "coute", "cher", "devis", "paiement", "payer", "ch7al", "chhal", "ch7al kayt5elles", "taman", "tamane", "flous", "شحال", "ثمن", "الثمن", "تمن", "بشحال", "فلوس", "الاثمنه", "سعر", "كيخلص", "نخلص"] },
   { id: "free", words: ["gratuit", "gratuite", "commission", "fabor", "batel", "فابور", "مجاني", "باطل", "بلاش"] },
   { id: "plans", words: ["abonnement", "formule", "formules", "offre", "pack", "ba9a", "ba9at", "baqa", "اشتراك", "باقه", "الباقات", "العروض", "pro", "flotte"] },
@@ -119,6 +119,8 @@ const T = {
     types: "Les sociétés proposent selon les cas : transport sanitaire simple, ambulance médicalisée, réanimation, inter-villes, rapatriement, transport dialyse et couverture d'événements. Les services de chaque société sont écrits sur sa fiche.",
     how: "C'est simple : 1) autorisez la localisation, 2) choisissez une société selon la distance et les services, 3) appelez ou écrivez sur WhatsApp, directement à la société.",
     human: "Vous pouvez écrire à l'équipe d'Ambulance Proche sur WhatsApp. Pour une urgence, appelez le 15.",
+    humanMail: "Vous pouvez écrire à l'équipe d'Ambulance Proche par email. Pour une urgence, appelez le 15.",
+    humanNone: "Le contact de l'équipe n'est pas encore affiché sur le site. Pour une urgence, appelez le 15 ; pour une ambulance, appelez directement une société de la liste.",
     thanks: "Avec plaisir. Bon courage, et prompt rétablissement à la personne transportée.",
     fallback: "Je n'ai pas la réponse à cette question. Essayez un de ces sujets, ou écrivez à l'équipe.",
     fallbackNoWa: "Je n'ai pas la réponse à cette question. Essayez un de ces sujets.",
@@ -153,6 +155,8 @@ const T = {
     types: "الشركات كيقدمو حسب الحالة: نقل صحي عادي، إسعاف مجهز طبيا، إنعاش، بين المدن، ترحيل، نقل الدياليز وتغطية الحفلات. الخدمات ديال كل شركة مكتوبين فالصفحة ديالها.",
     how: "ساهلة: 1) خلي الموقع يعرف بلاصتك، 2) ختار شركة حسب المسافة والخدمات، 3) عيط ولا كتب فالواتساب، نيشان للشركة.",
     human: "تقدر تكتب للفريق ديال إسعاف قريب فالواتساب. فحالة مستعجلة، عيط للـ 15.",
+    humanMail: "تقدر تكتب للفريق ديال إسعاف قريب فالإيميل. فحالة مستعجلة، عيط للـ 15.",
+    humanNone: "التواصل مع الفريق مازال ما كاينش فالموقع. فحالة مستعجلة، عيط للـ 15؛ وباش تلقى إسعاف، عيط نيشان لشي شركة من اللائحة.",
     thanks: "مرحبا. الله يعاونك، والشفاء للمريض إن شاء الله.",
     fallback: "ما عنديش الجواب على هاد السؤال. جرب شي موضوع من هادو، ولا كتب للفريق.",
     fallbackNoWa: "ما عنديش الجواب على هاد السؤال. جرب شي موضوع من هادو.",
@@ -187,7 +191,8 @@ export function answer(question: string, pageLocale: Locale, c: Contact): { answ
   const has = (id: string) => scores.some((s) => s.id === id);
   // La question précise l'emporte sur les mots généraux (« ambulance », « comment »).
   const general = new Set(["near", "how", "hello"]);
-  const best = [...scores].sort((a, b) => (general.has(a.id) ? 1 : 0) - (general.has(b.id) ? 1 : 0) || b.n - a.n)[0]?.id;
+  // Une question sur l'abonnement des sociétés n'est pas une question sur le prix d'un transport.
+  const best = has("plans") && has("price") ? "plans" : [...scores].sort((a, b) => (general.has(a.id) ? 1 : 0) - (general.has(b.id) ? 1 : 0) || b.n - a.n)[0]?.id;
 
   const a = (text: string, actions: Action[] = []): { answer: Answer; locale: Locale } => ({ answer: { text, actions }, locale: l });
 
@@ -204,7 +209,7 @@ export function answer(question: string, pageLocale: Locale, c: Contact): { answ
     case "request": return a(t.request, [{ kind: "link", label: t.nearMe, href: base }]);
     case "distance": return a(t.distance, cityAction.length ? cityAction : [{ kind: "link", label: t.cities, href: `${base}#villes` }]);
     case "types": return a(t.types, cityAction);
-    case "human": return a(t.human, contactActions(l, c, question));
+    case "human": return a(c.whatsapp ? t.human : c.email ? t.humanMail : t.humanNone, contactActions(l, c, question));
     case "thanks": return a(t.thanks);
   }
   if (city) return a(t.city.replace("{city}", cityName), cityAction);
