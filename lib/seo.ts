@@ -18,3 +18,8 @@ export function shareMetadata(locale: Locale, title: string, description: string
     twitter: { card: image ? "summary_large_image" : "summary", title, description, images: [image ?? "/icons/icon-512.png"] },
   };
 }
+
+/** hreflang fr / ar + x-default (français) pour un chemin sans préfixe de langue, ex. "/ville/tanger" ou "". */
+export function langAlternates(path: string) {
+  return { fr: `/fr${path}`, ar: `/ar${path}`, "x-default": `/fr${path}` };
+}

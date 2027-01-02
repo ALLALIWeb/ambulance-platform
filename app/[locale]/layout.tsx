@@ -19,7 +19,6 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
     metadataBase: new URL(SITE_URL),
     title: { default: `${d.meta.siteName} — ${d.meta.tagline}`, template: `%s · ${d.meta.siteName}` },
     description: d.meta.description,
-    alternates: { languages: { fr: "/fr", ar: "/ar" } },
     ...shareMetadata(isLocale(locale) ? locale : "fr", `${d.meta.siteName} — ${d.meta.tagline}`, d.meta.description),
     manifest: "/manifest.webmanifest",
     icons: { icon: "/favicon.png", apple: "/icons/apple-touch-icon.png" },

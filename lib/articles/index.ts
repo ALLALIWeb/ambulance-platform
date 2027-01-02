@@ -26,3 +26,6 @@ const ARTICLES: Record<string, Record<Locale, CityArticle>> = {
 };
 
 export const getCityArticle = (slug: string, locale: Locale): CityArticle | undefined => ARTICLES[slug]?.[locale];
+
+/** Villes qui ont un article complet (utilisé par /llms.txt). */
+export const ARTICLE_SLUGS = Object.keys(ARTICLES);
