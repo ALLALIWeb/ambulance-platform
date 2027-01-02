@@ -16,6 +16,12 @@ function BlockView({ b, first, sourcesLabel }: { b: Block; first: boolean; sourc
     // Déjà en WebP à la bonne taille : pas besoin de l'optimisation de next/image.
     // eslint-disable-next-line @next/next/no-img-element
     return <img src={b.img} alt={b.alt} width={1200} height={675} loading={first ? "eager" : "lazy"} className="h-auto w-full rounded-2xl" />;
+  if ("links" in b)
+    return (
+      <ul className="grid gap-2 sm:grid-cols-2">
+        {b.links.map((x) => <li key={x.href}><a href={x.href} className="block rounded-xl border border-slate-200 px-3 py-2 font-semibold text-brand-700 hover:bg-slate-50">{x.label}</a></li>)}
+      </ul>
+    );
   if ("sources" in b)
     return (
       <p className="text-sm text-slate-600">
