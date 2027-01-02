@@ -1,6 +1,5 @@
 // Modèles de textes juridiques — À FAIRE VALIDER PAR UN JURISTE avant mise en ligne.
 import type { Locale } from "./constants";
-import { CONTACT_EMAIL } from "./site";
 
 type S = { h: string; p: string }[];
 
@@ -45,12 +44,12 @@ export const PRIVACY: Record<Locale, S> = {
 };
 
 /**
- * Remplace {email} par NEXT_PUBLIC_CONTACT_EMAIL.
+ * Remplace {email} par l'email de contact (Admin > Paramètres du site, sinon NEXT_PUBLIC_CONTACT_EMAIL).
  * Sans email configuré : la section « Contact » est retirée et la phrase de contact est supprimée,
  * pour ne jamais afficher de texte provisoire en ligne.
  */
-export function withContact(sections: S): S {
-  if (CONTACT_EMAIL) return sections.map((s) => ({ ...s, p: s.p.replaceAll("{email}", CONTACT_EMAIL) }));
+export function withContact(sections: S, email: string): S {
+  if (email) return sections.map((s) => ({ ...s, p: s.p.replaceAll("{email}", email) }));
   return sections
     .filter((s) => !/^[^.!?]*\{email\}\.?\s*$/.test(s.p))
     .map((s) => ({ ...s, p: s.p.replace(/\s*(Contact :|التواصل:)\s*\{email\}\.?/, "").trim() }));

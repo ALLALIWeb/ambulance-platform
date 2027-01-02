@@ -1,3 +1,4 @@
+import { langAlternates } from "@/lib/seo";
 import type { Metadata } from "next";
 import { isLocale } from "@/lib/constants";
 import { getDict } from "@/lib/i18n";
@@ -8,7 +9,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   const locale = isLocale(l) ? l : "fr";
   return {
     title: getDict(locale).auth.loginTitle,
-    alternates: { canonical: `/${locale}/connexion`, languages: { fr: "/fr/connexion", ar: "/ar/connexion" } },
+    alternates: { canonical: `/${locale}/connexion`, languages: langAlternates("/connexion") },
   };
 }
 

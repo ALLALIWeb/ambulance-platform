@@ -1,4 +1,6 @@
 import Link from "next/link";
+import type { Metadata } from "next";
+import { langAlternates } from "@/lib/seo";
 import { isLocale, type Locale } from "@/lib/constants";
 import { getDict } from "@/lib/i18n";
 import { getDemoCompanyId, getDirectory } from "@/lib/demo";
@@ -8,6 +10,13 @@ import CityPicker from "@/components/public/CityPicker";
 import MapExplorer from "@/components/live/MapExplorer";
 import { SITE_URL } from "@/lib/site";
 import { LocateIcon, PhoneIcon, ShieldIcon, BuildingIcon } from "@/components/icons";
+
+/** Adresse canonique de l'accueil : /fr ou /ar (la racine « / » ne fait que rediriger selon la langue). */
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale: l } = await params;
+  const locale: Locale = isLocale(l) ? l : "fr";
+  return { alternates: { canonical: `/${locale}`, languages: langAlternates("") } };
+}
 
 export default async function Home({ params }: { params: Promise<{ locale: string }> }) {
   const { locale: l } = await params;

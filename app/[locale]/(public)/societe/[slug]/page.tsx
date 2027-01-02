@@ -7,7 +7,7 @@ import { getDict, type Dict } from "@/lib/i18n";
 import { getCities, cityName } from "@/lib/cities";
 import { createClient } from "@/lib/supabase/server";
 import { directoryView, getUnverifiedCompanies } from "@/lib/demo";
-import { shareMetadata } from "@/lib/seo";
+import { shareMetadata, langAlternates } from "@/lib/seo";
 import type { PublicCompany } from "@/lib/types";
 import { ContactButtons } from "@/components/public/CompanyCard";
 import PhoneChangeForm from "@/components/public/PhoneChangeForm";
@@ -36,7 +36,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
     title: c.name,
     description: desc,
     ...shareMetadata(locale, c.name, desc ?? getDict(locale).meta.description, path),
-    alternates: { canonical: path },
+    alternates: { canonical: path, languages: langAlternates(`/societe/${slug}`) },
   };
 }
 

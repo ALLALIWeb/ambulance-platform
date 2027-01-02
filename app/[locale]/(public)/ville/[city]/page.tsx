@@ -10,7 +10,7 @@ import type { PublicCompany } from "@/lib/types";
 import MapExplorer from "@/components/live/MapExplorer";
 import { nearestCities, nearestCompanies } from "@/lib/geo";
 import { directoryView, getDemoCompanyId, getUnverifiedCompanies } from "@/lib/demo";
-import { shareMetadata } from "@/lib/seo";
+import { shareMetadata, langAlternates } from "@/lib/seo";
 import { getCityArticle } from "@/lib/articles";
 import { SITE_URL } from "@/lib/site";
 import { mapsUrl } from "@/lib/utils";
@@ -63,7 +63,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
     title,
     description,
     ...shareMetadata(locale, title, description, `/${locale}/ville/${slug}`, article?.image),
-    alternates: { canonical: `/${locale}/ville/${slug}`, languages: { fr: `/fr/ville/${slug}`, ar: `/ar/ville/${slug}` } },
+    alternates: { canonical: `/${locale}/ville/${slug}`, languages: langAlternates(`/ville/${slug}`) },
   };
 }
 

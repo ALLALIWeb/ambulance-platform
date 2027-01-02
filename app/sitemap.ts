@@ -27,5 +27,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     lastModified: getCityArticle(p.replace("/ville/", ""), l)?.updated,
     changeFrequency: "daily" as const,
     priority: p === "" ? 1 : p.startsWith("/ville") ? 0.8 : p.startsWith("/societe") ? 0.6 : 0.3,
+    alternates: { languages: { fr: `${SITE_URL}/fr${p}`, ar: `${SITE_URL}/ar${p}`, "x-default": `${SITE_URL}/fr${p}` } },
   })));
 }
